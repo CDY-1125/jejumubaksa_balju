@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261123-180125" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261123-231158" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -915,6 +915,7 @@
   /* 제주 마감 '절임무 수량' 버튼(2026-11-21): 거래내역서 링크와 같은 모양의 버튼 + 사업장별 보고서 2장 창 */
   .jc-btn { border: 0; background: transparent; font-family: inherit; cursor: pointer; padding: 0; }
   .kind-badge.kind-jejuclose { background: var(--statement-soft); color: var(--statement-ink); }
+  .kind-badge.kind-stock { background: var(--statement-soft); color: var(--statement-ink); }
   .modal-card.jc-card { max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; text-align: left; padding: 18px 14px 14px; }
   .jc-sub { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); margin-top: -4px; }
   .jc-body { flex: 1; overflow-y: auto; margin: 10px 0 12px; display: flex; flex-direction: column; gap: 14px; }
@@ -3780,13 +3781,13 @@
         const dayKey = logDayKey(o.timestamp);
         const divider = dayKey && dayKey !== lastDay ? '<div class="log-day">' + escapeHtml(logDayLabel(o.timestamp)) + "</div>" : "";
         if (dayKey) lastDay = dayKey;
-        const kind = o.type === "jejuclose" ? "jejuclose" : o.type === "collect" ? "collect" : o.type === "statement" ? "statement" : o.type === "expense" ? "expense" : o.type === "reply" ? "reply" : o.type === "resv" ? "resv" : "sale";
+        const kind = o.type === "jejuclose" ? "jejuclose" : o.type === "stock" ? "stock" : o.type === "collect" ? "collect" : o.type === "statement" ? "statement" : o.type === "expense" ? "expense" : o.type === "reply" ? "reply" : o.type === "resv" ? "resv" : "sale";
         // 수금처리(완납)까지 같이 처리된 매출전표는 배지를 "매출완납"으로 구분해 보여준다.
         const salePaid = kind === "sale" && !!o.mark_paid;
         const timeStr = fmtLogTime(o.timestamp);
         // 업체코드 -> 거래처명 (목록에 없으면 코드 그대로 표시)
         const codeKey = String(Number(o.customer_no));
-        const custName = kind === "jejuclose" ? "제주 택배마감" : kind === "expense" ? "수입지출 · " + String(o.product_name || "") : (customerMap.get(codeKey) || String(o.customer_no));
+        const custName = kind === "jejuclose" ? "제주 택배마감" : kind === "stock" ? "인천 마감 재고" : kind === "expense" ? "수입지출 · " + String(o.product_name || "") : (customerMap.get(codeKey) || String(o.customer_no));
         const main = escapeHtml(custName);
         let sub;
         if (kind === "collect" || kind === "expense") {
@@ -3799,6 +3800,8 @@
           sub = '<span class="sub-line"><span class="sub-product">' + escapeHtml(rvText) + "</span></span>" + (o.voucher_date ? '<span class="sub-line"><span class="sub-qty">출고 ' + escapeHtml(o.voucher_date.slice(5).replace("-", "/")) + "</span></span>" : "");
         } else if (kind === "jejuclose") {   // 제주 마감 사업장별 발송현황(2026-11-21): I열 note = [{name, id}]
           sub = '<span class="sub-line"><span class="sub-product">절임무 발송현황</span></span>';
+        } else if (kind === "stock") {   // 인천 마감 뒤 재고내역서(2026-11-23): I열 note = [{name, id}]
+          sub = '<span class="sub-line"><span class="sub-product">마감 뒤 남은 재고</span></span>';
         } else if (kind === "statement") {
           // 기간 선택값(당일/금월)은 D열(product_name)에 실려 온다. 비어 있으면 예전 요청 = 금월.
           sub = '<span class="sub-line"><span class="sub-product">' + (o.product_name === "당일" ? "당일" : o.product_name === "전월" ? "전월" : "금월") + " 거래명세서</span></span>";
@@ -3837,6 +3840,11 @@
             '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>' +
             "절임무 수량</button>";
         }
+        if (kind === "stock") {   // 제주 마감과 같은 창(jc-detail)을 제목만 바꿔 쓴다
+          act += '<button class="statement-link jc-btn" type="button" data-jc="' + escapeHtml(String(o.note || "")) + '" data-jc-date="' + escapeHtml(String(o.voucher_date || "")) + '" data-jc-kind="stock">' +
+            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>' +
+            "재고내역서</button>";
+        }
         if (o.statement_url) {
           act +=
             '<a class="statement-link" href="' + escapeHtml(o.statement_url) + '" target="_blank" rel="noopener">' +
@@ -3856,7 +3864,7 @@
         return divider + (
           '<div class="log-item" data-kind="' + kind + '">' +
             '<span class="kind-badge kind-' + kind + (salePaid ? ' kind-sale-paid' : '') + '">' +
-              (kind === "jejuclose" ? "마감" : kind === "collect" ? "수금" : kind === "expense" ? "출금" : kind === "reply" ? "답장" : kind === "resv" ? "예약" : kind === "statement" ? "명세서" : salePaid ? "매출<i>완납</i>" : "매출") + "</span>" +
+              (kind === "jejuclose" ? "마감" : kind === "stock" ? "재고" : kind === "collect" ? "수금" : kind === "expense" ? "출금" : kind === "reply" ? "답장" : kind === "resv" ? "예약" : kind === "statement" ? "명세서" : salePaid ? "매출<i>완납</i>" : "매출") + "</span>" +
             '<div class="log-text">' +
               '<div class="main">' + main + "</div>" +
               '<div class="sub">' + logSubWithTime(sub, timeStr) + "</div>" +
@@ -3895,6 +3903,10 @@
   let recentBoostUntil = 0;      // 이 시각 전까지는 무조건 빠르게 돈다
   let recentTimer = null;
 
+  // 푸시알림을 눌러 들어온 주소(…/?open=stock)면 최근 처리 현황을 읽은 뒤 재고내역서를 바로 연다. 주소는 곧 깨끗이 지운다.
+  let stockAutoOpen = /[?&#]open=stock\b/.test(location.search + location.hash);
+  if (stockAutoOpen) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+
   function recentHasActive(orders) {
     return (orders || []).some((o) => {
       const s = o.status || "대기";
@@ -3909,6 +3921,11 @@
       const data = await res.json();
       if (data.ok) {
         renderRecent(data.orders);
+        if (stockAutoOpen) {   // '재고를 확인하세요' 푸시를 눌러 들어옴 → 목록 맨 위(가장 최근) 재고내역서를 연다
+          stockAutoOpen = false;
+          const sb = logList.querySelector('[data-jc-kind="stock"]');
+          if (sb) sb.click(); else showToast("재고내역서가 아직 목록에 없어요");
+        }
         recentActive = recentHasActive(data.orders);
         updatePcClock(data.desktop_time, data.desktop_time_at, data.sale_auto_date);
       }
@@ -4053,7 +4070,9 @@
     let list = [];
     try { list = JSON.parse(btn.dataset.jc || "[]"); } catch (err) { list = []; }
     const d = btn.dataset.jcDate || "";
-    document.getElementById("jc-sub").textContent = (d ? d.slice(5).replace("-", "/") + " " : "") + "사업장별 제품별 보고서";
+    const isStock = btn.dataset.jcKind === "stock";   // 인천 마감 뒤 재고내역서(2026-11-23)
+    document.getElementById("jc-title").textContent = isStock ? "재고내역서" : "절임무 수량";
+    document.getElementById("jc-sub").textContent = (d ? d.slice(5).replace("-", "/") + " " : "") + (isStock ? "인천 마감 뒤 남은 재고 (최가네김치)" : "사업장별 제품별 보고서");
     document.getElementById("jc-body").innerHTML = list.length
       ? list.map((it) => {
           const id = encodeURIComponent(String(it.id || ""));

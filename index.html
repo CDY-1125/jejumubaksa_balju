@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261121-015014" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261123-180125" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -1911,6 +1911,21 @@
   #sms-sheet .sms-card { border: 0; padding: 20px; box-shadow: var(--shadow-card); }
   #sms-sheet .sms-card.is-caution { box-shadow: inset 5px 0 0 #f2a33a, var(--shadow-card); }
   /* 합친 카드(2026-11-20): 손님이 문자를 이어 보내 앞 카드를 합친 카드 — 맨 윗줄 연노랑 꼬리표 '문자 N개 합침'(2026-11-21: 왼쪽 노란 선은 뺌 — 왼쪽 선은 '주의 거래처' 전용) */
+  /* 2026-11-23 매장별 카드·날짜 묶음 다듬기: 날짜=차분한 파랑, 주황은 손님이 말하지 않은 늦은 날짜에만 */
+  #sms-sheet .c-split { padding: 3px 8px; border-radius: 7px; background: #EEF4FF; color: #1B64DA; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .v-src__other { color: #b0b8c1; font-weight: 500; }
+  .v-src__cap { margin-top: 6px; font-size: 12px; color: #8b95a1; }
+  .v-src__t mark.v-datehit { background: #E8F1FF; color: #1B64DA; box-shadow: inset 0 0 0 1.5px #9EC2FF; }
+  .v-head-earliest { margin-left: auto; font-size: 12px; color: #8b95a1; font-weight: 600; }
+  .sms-card:not(.is-peritem) .v-head-earliest { display: none; }
+  .v-earliest-calm { color: #8b95a1 !important; font-weight: 600 !important; }
+  #sms-sheet .v-date.v-date--group { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin: 10px 0 2px; padding: 0 12px;
+    border: 1.5px solid #CFE0FF; border-radius: 10px; background: #F3F8FF; position: relative; }
+  #sms-sheet .v-date.v-date--group.is-late { border-color: #e0a526; background: #FFF8E6; }
+  .v-dgroup__d { font-size: 15px; font-weight: 800; color: #1B64DA; }
+  .v-date--group.is-late .v-dgroup__d { color: #7a2d00; }
+  .v-dgroup__n { font-size: 12px; color: #6b7684; font-weight: 600; }
+  #sms-sheet .sms-card.is-peritem .v-date--item { min-height: 0; border: 0; background: none; padding: 0; justify-content: flex-end; font-size: 12px; color: #b0b8c1; font-weight: 600; position: relative; }
   #sms-sheet .c-merged { padding: 3px 8px; border-radius: 7px; background: #FFF3D1; color: #7A5A00; font-size: 12px; font-weight: 700; white-space: nowrap; }
   /* 종류 = 작은 꼬리표(주문 파랑 · 입금 초록 · 출금 회색 · 선입금 답장 빨강) */
   #sms-sheet .c-top { margin-bottom: 10px; }
@@ -5376,7 +5391,7 @@
   function vLate(iso, earliest) { return !!(earliest && SMS_DATE_RE.test(iso || "") && iso > earliest); }
   // 카드 한 장의 발송일이 같은 날이면 그 날짜가 모든 품목의 가장 빠른 출고일(품목마다 다르면 가장 늦은 쪽)보다 늦은지 보는 기준
   function vCardEarliest(d) { return d.items.map((i) => i.earliest || "").filter(Boolean).sort().pop() || ""; }
-  function smsDateLabelHtml(iso, earliest) {
+  function smsDateLabelHtml(iso, earliest, calm) {
     if (!SMS_DATE_RE.test(iso || "")) return "날짜 선택";
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -5384,6 +5399,7 @@
     const base = escapeHtml(smsMdWd(iso)) + (hint ? " <small>" + hint + "</small>" : "");
     if (!vLate(iso, earliest)) return base;
     const e = /^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(earliest);
+    if (calm) return base + ' <small class="v-earliest-calm">(최단 ' + Number(e[2]) + "/" + Number(e[3]) + ")</small>";   // 문자에 적힌 날짜대로 — 경고색 없이
     return '<span class="v-datehit">' + base + "</span> <small class=\"v-earliest\">(최단 " + Number(e[2]) + "/" + Number(e[3]) + ")</small>";
   }
   // 문자 원문에서 날짜 지정 표현(예: '화요일날')을 지정된 발송일 칩과 같은 모양으로 칠한다. items[].ship_hint 가 원문에 그대로 있을 때만.
@@ -5397,6 +5413,20 @@
     return m ? [m.index, m.index + m[0].length] : null;
   }
   function vSrcHtml(text, items) {
+    const sp = ((items || [])[0] || {}).split;
+    const other = new Set(((sp && sp.other) || []).map((x) => String(x).trim()).filter(Boolean));
+    if (other.size) {   // 같은 문자를 매장별 카드로 나눈 경우(2026-11-23): 다른 매장 몫 줄은 흐리게, 칠하기는 이 매장 줄에서 처음 나온 곳만
+      const used = new Set();
+      return String(text || "").split("\n").map((ln) => {
+        if (other.has(ln.trim())) return '<span class="v-src__other">' + escapeHtml(ln) + "</span>";
+        const mine = (items || []).map((it) => Object.assign({}, it, { ship_hint: used.has(it.ship_hint) ? "" : it.ship_hint, habit_word: used.has("h:" + it.habit_word) ? "" : it.habit_word }));
+        mine.forEach((it) => { if (it.ship_hint && ln.indexOf(it.ship_hint) >= 0) used.add(it.ship_hint); if (it.habit_word && vFindLoose(ln, String(it.habit_word).trim())) used.add("h:" + it.habit_word); });
+        return vSrcHtmlPlain(ln, mine);
+      }).join("\n");
+    }
+    return vSrcHtmlPlain(text, items);
+  }
+  function vSrcHtmlPlain(text, items) {
     const src = String(text || "");
     const spans = [];
     const add = (r, cls) => { if (r && !spans.some((s) => r[0] < s[1] && r[1] > s[0])) spans.push([r[0], r[1], cls]); };
@@ -5506,6 +5536,7 @@
           assumed: !!it.qty_assumed,
           lateDate: it.late_today_date || "", lateProduct: it.late_today_product || "",   // 이 줄을 '오늘 발송'으로 바꾸면 갈 날짜·품목(절임무는 <제주> 익일 → <인천창고> 당일)
           origDate: it.ship_date || "", origProduct: it.product_name || "",             // 기본값(다음 영업일) — '다음 영업일'로 되돌릴 때 쓴다
+          hint: String(it.ship_hint || ""),   // 문자에 날짜가 적혀 있어(예: '수') 그 날로 정한 줄 — 늦은 날짜여도 손님이 말한 대로라 주황 경고 대신 차분한 파랑(2026-11-23)
           habit: String(it.habit_word || "").trim(),   // 문자에 적힌 '습관과 다른 말'(예: 무김치) — 품목은 습관대로 정해져 왔고, 줄에 작은 표시만 단다
           altOn: !!it.alt_on,              // 이 줄이 다른 매장(시흥)으로 가는가(AI가 문자의 '시흥으로'를 줄마다 읽음). 켜진 줄의 전표 비고에 ★주소가 적힌다
           unresolved: !it.product_name,   // AI가 품목을 못 정한 줄 → 골라 주면 '기억' 체크박스를 보여 줌
@@ -5523,6 +5554,7 @@
       // 발송일을 못 정한 품목은 같은 문자의 다른 품목 날짜로 미리 채워 둔다(사장님이 바꿀 수 있음)
       const known = d.items.find((i) => i.date);
       if (known) d.items.forEach((i) => { if (!i.date) i.date = known.date; });
+      vSortByDate(d);   // 날짜가 서로 다르면 날짜별로 묶어 보이게 날짜순(같은 날짜 안에서는 문자 순서 유지)
       smsDraft.set(o.row, d);
     }
     return d;
@@ -5730,14 +5762,39 @@
         ? '<label class="sms-remember"' + (it.product ? "" : " hidden") + '><input type="checkbox" data-f="remember"' + (it.remember ? " checked" : "") +
           '> <span class="sms-remember__txt">' + rememberText(it.product) + "</span></label>"
         : "") +
-      '<label class="v-date v-date--item"><span data-role="datelabel">' + smsDateLabelHtml(it.date, it.earliest) + "</span>" +
-        '<input class="v-date__input" type="date" data-f="date" value="' + escapeHtml(it.date) + '" aria-label="발송일"></label>' +
+      // 날짜가 여러 날이면 날짜는 묶음 머리줄(vGroupHeadHtml)에 한 번만 보이고, 품목마다는 작은 '이 품목만 날짜 바꾸기'만 남긴다(2026-11-23)
+      '<label class="v-date v-date--item"><span>이 품목만 날짜 바꾸기 ›</span>' +
+        '<input class="v-date__input" type="date" data-f="date" value="' + escapeHtml(it.date) + '" aria-label="이 품목만 발송일 바꾸기"></label>' +
     "</div>";
   }
 
   // 발송일: 카드에 한 번만 보인다(고치면 모든 품목의 date를 함께 바꿈 — 데이터는 여전히 품목마다 date).
   // 품목들의 날짜가 서로 다르거나 사장님이 '품목별 날짜'를 켜면 품목마다 날짜 칸이 보인다.
   function vItemsDiffer(d) { return new Set(d.items.map((it) => it.date || "")).size > 1; }
+  // 날짜별 묶음(2026-11-23 사장님 '전부 진행'): 품목을 날짜순으로 두고, 날짜가 바뀌는 줄 앞에 날짜 머리줄 하나 — 품목마다 큰 날짜 상자를 달던 것을 대신한다
+  function vSortByDate(d) {
+    if (!vItemsDiffer(d)) return;
+    d.items = d.items.map((it, i) => [it, i]).sort((a, b) => String(a[0].date || "").localeCompare(String(b[0].date || "")) || a[1] - b[1]).map((x) => x[0]);
+  }
+  // 늦은 날짜 경고(주황)는 손님이 날짜를 말하지 않았는데 늦게 잡힌 때만 — 문자에 '수요일'처럼 적혀 그날로 정한 건 정상이라 파랑
+  function vLateWarn(items, iso, earliest) { return vLate(iso, earliest) && items.some((it) => !it.hint); }
+  function vGroupHeadHtml(d, iso) {
+    const grp = d.items.filter((it) => (it.date || "") === iso);
+    const warn = vLateWarn(grp, iso, grp.map((it) => it.earliest || "").filter(Boolean).sort().pop() || "");
+    return '<label class="v-date v-date--group' + (warn ? " is-late" : "") + '"><span class="v-dgroup__d">' + (SMS_DATE_RE.test(iso) ? escapeHtml(smsMdWd(iso)) : "날짜 선택") + "</span>" +
+      '<span class="v-dgroup__n">' + grp.length + "개 · 날짜 바꾸기 ›</span>" +
+      '<input class="v-date__input" type="date" data-f="groupdate" data-old="' + escapeHtml(iso) + '" value="' + escapeHtml(iso) + '" aria-label="이 날짜 품목 모두 발송일 바꾸기"></label>';
+  }
+  function vItemsHtml(d) {
+    if (!vShowPer(d)) return d.items.map((it, i) => smsItemHtml(it, i, d.alt)).join("");
+    let prev = null, out = "";
+    d.items.forEach((it, i) => {
+      const iso = it.date || "";
+      if (iso !== prev) { out += vGroupHeadHtml(d, iso); prev = iso; }
+      out += smsItemHtml(it, i, d.alt);
+    });
+    return out;
+  }
   function vShowPer(d) { return !!d.perItem || vItemsDiffer(d); }
   function vCardDate(d) { return d.items.length ? (d.items[0].date || "") : (d.shipDate || ""); }
   function vShipHtml(d) {
@@ -5745,6 +5802,7 @@
     return '<div class="c-sec__head"><span class="c-sec__name">주문</span>' +
       '<label class="v-date v-date--card"><span class="v-ship__k">발송</span><span data-role="cardlabel">' + smsDateLabelHtml(vCardDate(d), vCardEarliest(d)) + "</span>" +
         '<input class="v-date__input" type="date" data-f="carddate" value="' + escapeHtml(vCardDate(d)) + '" aria-label="발송일(모든 품목)"></label>' +
+      (vCardEarliest(d) ? '<small class="v-head-earliest">가장 빠른 출고 ' + escapeHtml(smsMdWd(vCardEarliest(d))) + "</small>" : "") +
     "</div>";
   }
   function vPerHtml(d) {
@@ -5919,11 +5977,13 @@
   }
 
   // 카드 맨 위 줄(2단계): 왼쪽 4px 종류색 선 + 작은 라벨(주문 / 입금 / 주문 + 입금), 오른쪽 시각. 넓은 띠는 없앴다.
-  function vTopHtml(kind, timeText, mergedN) {
+  function vSplit(o) { const sp = ((o && o.items) || [])[0]; return sp && sp.split && Number(sp.split.of) > 1 ? sp.split : null; }
+  function vTopHtml(kind, timeText, mergedN, split) {
     const lab = kind === "both" ? "주문 + 입금" : kind === "dep" ? "입금" : kind === "wd" ? "출금" : kind === "prepay" ? "선입금 답장" : "주문";
     const tags = kind === "both" ? '<span class="c-kind is-order">주문</span><span class="c-kind is-dep">입금</span>' : '<span class="c-kind is-' + kind + '">' + lab + "</span>";
     const merged = mergedN ? '<span class="c-merged">문자 ' + mergedN + "개 합침</span>" : "";
-    return '<div class="c-top"><span class="c-kinds">' + tags + merged + "</span>" +
+    const sp = split ? '<span class="c-split">매장 ' + Number(split.n) + "/" + Number(split.of) + "</span>" : "";   // 매장별로 나눈 카드끼리 짝 표시(2026-11-23)
+    return '<div class="c-top"><span class="c-kinds">' + tags + sp + merged + "</span>" +
       (timeText ? '<span class="v-time">' + escapeHtml(timeText) + "</span>" : "") + "</div>";
   }
 
@@ -5934,9 +5994,18 @@
   const V_INFO_ICON = '<svg class="v-ico-info" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="7.2" y="3.6" width="1.6" height="5.4" rx="0.8" fill="currentColor"/><circle cx="8" cy="11.6" r="1" fill="currentColor"/></svg>';
   const V_CLOCK_ICON = '<svg class="v-ico-info" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.3V8l2.5 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const V_WARN_ICON = '<svg class="v-ico-info" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="7.2" y="6" width="1.6" height="4" rx="0.8" fill="currentColor"/><circle cx="8" cy="11.8" r="0.95" fill="currentColor"/></svg>';
-  function vAiBtnHtml(o) {
+  function vAiBtnHtml(o, unsure) {
     const open = vAiOpen.has(o.row);
-    return '<button type="button" class="sms-pill v-ai__btn' + (open ? " is-open" : "") + '" data-ai="' + o.row + '" aria-expanded="' + open + '">' + V_INFO_ICON + "AI 의견</button>";
+    return '<button type="button" class="sms-pill v-ai__btn' + (open ? " is-open" : "") + '" data-ai="' + o.row + '" aria-expanded="' + open + '">' + V_INFO_ICON + "AI 의견" + (unsure ? " · 확실하지 않음" : "") + "</button>";
+  }
+  const V_UNSURE_RE = /AI 확신\s*(medium|low)|AI가 확실하지 않음/i;
+  // 알약 글을 짧게(2026-11-23): 정보는 그대로, 말꼬리('— 매장 확인', '(가장 빠른 출고일은 …)')만 뺀다. 빨강/노랑 판정은 원래 글로 먼저 한다.
+  function vShortPill(t) {
+    let m = /^문자(?: 첫 줄| 속) '(.+?)' → (\d+)번 매장으로 정함/.exec(t);
+    if (m) return "매장 '" + m[1] + "' → " + m[2] + "번";
+    m = /^문자에 출고일 지정\('(.+?)'\) → (\S+) 출고로 정함/.exec(t);
+    if (m) return "날짜 '" + m[1] + "' → " + m[2];
+    return t;
   }
   function vAiBodyHtml(o) {
     return '<div class="v-ai__body"' + (vAiOpen.has(o.row) ? "" : " hidden") + ">" + escapeHtml(o.notes) + "</div>";
@@ -5944,7 +6013,7 @@
   function vWarnPillHtml(text) {
     const t = String(text).replace(/AI 확신\s*(medium|low)/i, "AI가 확실하지 않음");
     const blocking = /직접|못 정함|골라|선택|거절|입력해 주세요/.test(t);
-    return '<span class="sms-pill' + (blocking ? "" : " is-note") + '">' + (blocking ? V_WARN_ICON : V_INFO_ICON) + escapeHtml(t) + "</span>";
+    return '<span class="sms-pill' + (blocking ? "" : " is-note") + '">' + (blocking ? V_WARN_ICON : V_INFO_ICON) + escapeHtml(vShortPill(t)) + "</span>";
   }
 
   function smsCardHtml(o) {
@@ -5974,7 +6043,9 @@
     // '[합침]'으로 시작하는 사유(손님이 문자를 이어 보내 앞 카드를 합침, 2026-11-20)는 알약 대신 왼쪽 노란 선 + 맨 윗줄 작은 글씨로
     const mergedTag = (o.review || []).find((r) => String(r).indexOf("[합침]") === 0);
     const mergedN = mergedTag ? ((String(mergedTag).match(/(\d+)개/) || [])[1] || "2") : "";
+    const unsure = !!o.notes && (o.review || []).some((r) => V_UNSURE_RE.test(String(r)));   // AI 의견 버튼이 있으면 '확실하지 않음'은 버튼 글로(알약 하나 줄임)
     const others = waitNote.concat((o.review || [])).filter((r) => String(r).indexOf(PREPAY_TAG) !== 0 && String(r).indexOf(DUP_TAG) !== 0 && String(r).indexOf("[주의]") !== 0 && String(r).indexOf("[합침]") !== 0)
+      .filter((r) => !(unsure && V_UNSURE_RE.test(String(r))))
       .filter((r) => !(hasAssumed && /수량 미기재|1로 가정/.test(String(r))))
       .filter((r) => !(hasUnresolved && /^품목을 못 정함/.test(String(r))));
     const prepayHtml = prepay.length
@@ -5986,12 +6057,13 @@
     const srcBox = (o.source_text || others.length || o.notes)
       ? '<div class="c-sec v-src" data-label="문자 원문">' +
           (o.source_text ? '<div class="v-bubble"><div class="v-src__t">' + vSrcHtml(o.source_text, o.items) + "</div></div>" : "") +
-          (others.length || o.notes ? '<div class="v-src__w">' + others.map(vWarnPillHtml).join("") + (o.notes ? vAiBtnHtml(o) : "") + "</div>" : "") +
+          (vSplit(o) && (vSplit(o).other || []).length ? '<div class="v-src__cap">흐린 줄은 같은 문자의 다른 매장 카드에 있어요</div>' : "") +
+          (others.length || o.notes ? '<div class="v-src__w">' + others.map(vWarnPillHtml).join("") + (o.notes ? vAiBtnHtml(o, unsure) : "") + "</div>" : "") +
           (o.notes ? vAiBodyHtml(o) : "") +
         "</div>"
       : "";
     return '<article class="sms-card' + (vShowPer(d) ? " is-peritem" : "") + (isCaution ? " is-caution" : "") + (mergedN ? " is-merged" : "") + (rp ? " is-prepay-reply" : "") + '" data-row="' + o.row + '">' +
-      vTopHtml(rp ? "prepay" : att ? "both" : "order", smsFmtMsgTime(o.message_at), mergedN) +
+      vTopHtml(rp ? "prepay" : att ? "both" : "order", smsFmtMsgTime(o.message_at), mergedN, vSplit(o)) +
       // 거래처 이름은 항상 맨 윗줄 바로 아래(2026-11-21): 띠가 이름 위에 쌓이면 카드마다 이름 자리가 달라져 훑어보기 어려웠다. 띠는 이름 아래로
       vCustHtml("", chips +
         '<input class="sms-input" inputmode="text" autocomplete="off" data-f="customer" placeholder="코드 또는 상호" aria-label="거래처 코드 또는 상호" value="' + escapeHtml(d.customer) + '">' +
@@ -6002,7 +6074,7 @@
       srcBox +
       '<div class="c-sec c-order">' +
         (rp ? '<div class="c-sec__head"><span class="c-sec__name">주문 확인</span></div>' : vShipHtml(d)) +
-        '<div class="sms-items">' + d.items.map((it, i) => smsItemHtml(it, i, d.alt)).join("") + "</div>" +
+        '<div class="sms-items">' + vItemsHtml(d) + "</div>" +
         '<div class="v-add"><button type="button" class="sms-add" data-act="add">＋ 품목 추가</button><div class="v-total" data-role="total"></div></div>' +
         (rp ? "" : vPerHtml(d)) +
       "</div>" +
@@ -6038,7 +6110,7 @@
       if (lab && it) {
         lab.innerHTML = smsDateLabelHtml(it.date, it.earliest);
         const dl = el.querySelector(".v-date--item");
-        if (dl) dl.classList.toggle("is-late", vLate(it.date, it.earliest));
+        if (dl) dl.classList.remove("is-late");
       }
       const di = el.querySelector('input[data-f="date"]');
       if (di && it && di.value !== (it.date || "")) di.value = it.date || "";
@@ -6047,9 +6119,10 @@
     const showPer = vShowPer(d);
     card.classList.toggle("is-peritem", showPer);
     const cl = card.querySelector('[data-role="cardlabel"]');
-    if (cl) cl.innerHTML = smsDateLabelHtml(vCardDate(d), vCardEarliest(d));
+    const calmCard = !vLateWarn(d.items, vCardDate(d), vCardEarliest(d));
+    if (cl) cl.innerHTML = smsDateLabelHtml(vCardDate(d), vCardEarliest(d), calmCard);
     const cdl = card.querySelector(".v-date--card");
-    if (cdl) cdl.classList.toggle("is-late", vLate(vCardDate(d), vCardEarliest(d)));
+    if (cdl) cdl.classList.toggle("is-late", vLate(vCardDate(d), vCardEarliest(d)) && !calmCard);
     const cin = card.querySelector('input[data-f="carddate"]');
     if (cin && cin.value !== vCardDate(d)) cin.value = vCardDate(d);
     const pin = card.querySelector('input[data-f="peritem"]');
@@ -6594,13 +6667,18 @@
     else if (f === "save-payer") { d.savePayer = e.target.checked; return; }
     else if (f === "reply") { d.reply = e.target.checked; return; }
     else if (f === "carddate") { d.shipDate = e.target.value; d.items.forEach((it) => { it.date = e.target.value; }); }   // 카드 날짜 → 모든 품목 date
+    else if (f === "groupdate") {   // 날짜 묶음 머리줄 → 그 날짜 품목 모두(2026-11-23)
+      const old = e.target.dataset.old || "";
+      d.items.forEach((it) => { if ((it.date || "") === old) it.date = e.target.value; });
+      vSortByDate(d); smsRenderCard(Number(card.dataset.row)); return;
+    }
     else if (f === "peritem") d.perItem = e.target.checked;
     else {
       const itemEl = e.target.closest(".sms-item");
       const it = itemEl ? d.items[Number(itemEl.dataset.i)] : null;
       if (!it) return;
       if (f === "product") it.product = e.target.value;
-      else if (f === "date") it.date = e.target.value;
+      else if (f === "date") { it.date = e.target.value; vSortByDate(d); smsRenderCard(Number(card.dataset.row)); return; }   // 묶음이 바뀌니 다시 그림
       else if (f === "remember") it.remember = e.target.checked;
     }
     smsRefreshCard(card);

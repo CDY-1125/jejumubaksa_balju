@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261123-233111" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261124-022902" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2405,6 +2405,11 @@
   .rv-row__side .rv-act { margin-left: 0; }
   .rv-row__name { font-size: 16px; font-weight: 700; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
   .rv-row__sub { word-break: keep-all; }
+  /* 2026-11-23 사장님: 현재 잔고를 지난달 말 금액과 같은 크기로, 오른쪽 금액 칸에 자리 맞춰 나란히 */
+  .rv-amts { display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 3px; align-items: baseline; justify-items: end; }
+  .rv-amts__l { justify-self: start; font-size: 12px; font-weight: 700; color: var(--ink-faint); white-space: nowrap; }
+  .rv-amts .rv-row__amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rv-amts .rv-row__amt.is-prev { font-weight: 700; color: var(--ink-soft); }
   .rv-row.is-paid .rv-row__name, .rv-row.is-paid .rv-row__amt { color: var(--ink-faint); }
   /* 거래처 입력 중엔 아래 띠(수금처리·전표일자·등록 버튼)를 풀어 원래 자리(카드 맨 끝)로(2026-11-19 사장님):
      키보드가 열리면 보이는 높이 ~480px 중 띠가 ~195px를 덮어 후보 목록이 머리글만 보였다. 자리는 그대로라 화면이 안 덜컹인다. */
@@ -8218,13 +8223,18 @@
     const el = /^\d+$/.test(String(r.elapsed)) ? "경과 " + r.elapsed + "일" : (r.elapsed ? escapeHtml(String(r.elapsed)) : "");
     const sub = [r.last_collect && r.last_collect !== "없음" ? "마지막 수금 " + rvMd(r.last_collect) : "수금 이력 없음", el, r.start ? "미수 시작 " + rvMd(r.start) : ""].filter(Boolean).join(" · ");
     const amt = r.state === "partial" ? r.remaining : r.amount;
+    // 2026-11-23 사장님: 큰 금액은 전월 말 기준이라 거래내역서 (현)잔고와 달라 보였다 → 다를 때만 오늘 기준 잔고를 한 줄 덧붙인다
+    const cur = (r.current === null || r.current === undefined || r.current === "") ? null : Number(r.current);
+    const amtHtml = (!paid && cur !== null && !isNaN(cur) && cur !== Number(r.amount))
+      ? '<div class="rv-amts"><span class="rv-amts__l">전월말</span><span class="rv-row__amt is-prev">' + rvWon(amt) + '</span><span class="rv-amts__l">현재</span><span class="rv-row__amt is-cur">' + rvWon(cur) + "</span></div>"
+      : '<span class="rv-row__amt">' + rvWon(amt) + "</span>";
     return '<div class="rv-row' + (paid ? " is-paid" : "") + '" data-code="' + escapeHtml(r.code) + '">' +
       (paid ? "" : '<input type="checkbox" class="rv-chk" data-rvchk="' + escapeHtml(r.code) + '" aria-label="' + escapeHtml(r.name) + ' 선택"' + (rvSel.has(r.code) && rvSelectable(r) ? " checked" : "") + (rvSelectable(r) ? "" : " disabled") + ">") +
       // 2026-11-19 사장님: '입금완료로' 버튼이 줄마다 한 줄을 따로 차지해 목록이 길었다 → 금액 아래 오른쪽 칸으로(꼬리표가 있을 때만 꼬리표 줄)
       '<div class="rv-row__main"><div class="rv-row__name"><span class="gp-code">' + escapeHtml(r.code) + ")</span>" + escapeHtml(r.name) + "</div>" +
       '<div class="rv-row__sub">' + escapeHtml(sub) + (r.black ? ' · <b style="color:var(--danger)">블랙</b>' : "") + "</div>" +
       ((rvStateTag(r) + rvSmsTag(r)) ? '<div class="rv-tags">' + rvStateTag(r) + rvSmsTag(r) + "</div>" : "") + "</div>" +
-      '<div class="rv-row__side"><span class="rv-row__amt">' + rvWon(amt) + "</span>" +
+      '<div class="rv-row__side">' + amtHtml +
       (paid ? '<button type="button" class="rv-act" data-rvact="unpaid" data-code="' + escapeHtml(r.code) + '">미입금으로</button>'
             : '<button type="button" class="rv-act" data-rvact="paid" data-code="' + escapeHtml(r.code) + '">입금완료로</button>') +
       "</div></div>";
@@ -8265,6 +8275,7 @@
       h += todo.length ? '<div class="gp-card">' + todo.map(rvRowHtml).join("") + "</div>" : '<div class="gp-card"><div class="gp-msg">받을 곳이 없어요. 모두 입금됐어요 🎉</div></div>';
       // ④ 입금완료
       if (paid.length) h += '<div class="rv-sec">입금완료 <small>' + paid.length + "곳</small></div><div class=\"gp-card\">" + paid.map(rvRowHtml).join("") + "</div>";
+      h += '<div class="gp-foot">전월말 = 지난달 말까지 밀린 금액 · 현재 = 이번 달 거래까지 더한 잔고 · 문자에 붙는 거래내역서는 현재 잔고로 나가요</div>';
       h += '<div class="gp-foot">입금 카드·수금전표가 생기면 저절로 입금완료로 내려가요 · 30초마다 새로 확인</div>';
     }
     const keepY = rvSheet.scrollTop;

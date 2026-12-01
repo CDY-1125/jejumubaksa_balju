@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261201-212118" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261202-045808" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2044,6 +2044,14 @@
   #sms-sheet .v-add .sms-add { min-height: 40px; padding: 0; border: 0; background: none; color: var(--sms); font-weight: 700; }
   #sms-sheet .v-total { flex: 0 0 100%; display: flex; align-items: baseline; justify-content: space-between; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--ink-faint); }
   #sms-sheet .v-total:empty { display: none; }
+  /* '미수조회' 단추(2026-12-02, 사장님이 고른 모양: 흰 바탕·파란 테두리·파란 글씨 알약). 가끔 쓰는 단추라 합계 글자 옆에 작게, 누르는 자리는 위아래로 넓게 */
+  #sms-sheet .v-total:has(.v-arrq) { align-items: center; }
+  #sms-sheet .v-total__l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #sms-sheet .v-arrq { position: relative; flex: none; font-family: var(--font-sans); font-size: 14px; font-weight: 700; line-height: 1.2; padding: 8px 14px; border: 0; border-radius: 999px; background: var(--surface, #fff); color: var(--c-act-ink, #1B64DA); box-shadow: inset 0 0 0 1.5px var(--c-act, #3182F6); cursor: pointer; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
+  #sms-sheet .v-arrq::before { content: ""; position: absolute; inset: -8px -6px; }
+  #sms-sheet .v-arrq:active { background: var(--c-act-soft, #E8F1FF); }
+  #sms-sheet .v-arrq:disabled { color: var(--ink-faint); box-shadow: inset 0 0 0 1.5px var(--line-strong); cursor: default; }
+  #sms-sheet .v-band.v-arrqband { cursor: default; }
   #sms-sheet .v-total b { font-size: 22px; font-weight: 800; color: var(--ink); }
   #sms-sheet .sms-opt, #sms-sheet .sms-remember:not(.v-reply) { font-size: 15px; font-weight: 600; }
   /* 붙은 입금 = 초록 띠 */
@@ -2484,6 +2492,10 @@
   .rv-total .rv-stat span { padding: 12px 0 14px; border-radius: 0; background: none; box-shadow: none; }
   .rv-total .rv-stat span + span { border-left: 1px solid var(--line); }
   .rv-total .rv-stat b { margin-top: 2px; font-size: 19px; }
+  .rv-total .rv-stat .is-jump { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rv-total .rv-stat .is-jump:active { background: var(--surface-2); }
+  .rv-total .rv-stat .is-jump b::after { content: " ↓"; font-size: 13px; font-weight: 700; }
+  #rv-sec-paid { scroll-margin-top: 84px; }
   .rv-total .rv-stat .is-zero b { font-weight: 700; color: var(--ink-faint); }
   /* 거래처 입력 중엔 아래 띠(수금처리·전표일자·등록 버튼)를 풀어 원래 자리(카드 맨 끝)로(2026-11-19 사장님):
      키보드가 열리면 보이는 높이 ~480px 중 띠가 ~195px를 덮어 후보 목록이 머리글만 보였다. 자리는 그대로라 화면이 안 덜컹인다. */
@@ -6400,6 +6412,78 @@
     return '<span class="sms-pill' + (blocking ? "" : " is-note") + '">' + (blocking ? V_WARN_ICON : V_INFO_ICON) + escapeHtml(vShortPill(t)) + "</span>";
   }
 
+  // ── 미수조회 단추(2026-12-02 사장님): 승인 전에 이 거래처의 현 잔고(쌓인 미수)를 PC가 상도인에서 읽어 와 이름 아래 띠로 보여 준다 ──
+  // 누르면 백엔드 request_arrears → PC 폴링이 거래처별전표관리 엑셀로 읽어 카드 확인사유에 '[미수조회] 제목 | 설명 | 거래처코드' 줄을 붙인다(표시만, 승인은 안 막음).
+  // arrQ: 조회를 기다리는 카드(row → { at 누른 시각, sent 서버가 받은 시각, code }). 기다리는 동안은 목록을 5초마다 다시 받아 결과 줄이 오면 띠를 그린다.
+  const ARRQ_TAG = "[미수조회]", ARRQ_POLL_MS = 5000, ARRQ_SLOW_MS = 60000, ARRQ_GIVEUP_MS = 360000;
+  const arrQ = new Map();
+  let arrQTimer = 0;
+  function vArrQNote(o) {
+    const line = (o.review || []).find((r) => String(r).indexOf(ARRQ_TAG) === 0);
+    if (!line) return null;
+    const p = String(line).slice(ARRQ_TAG.length).split(" | ").map((x) => x.trim());
+    return { title: p[0] || "", detail: p[1] || "", code: smsCode(p[2] || "") };
+  }
+  // 카드의 거래처를 조회한 뒤에 바꿨으면 그 결과는 보여 주지 않는다(다른 거래처의 미수를 이 거래처 것으로 읽지 않게)
+  function vArrQShown(o, d) { const n = vArrQNote(o); return n && (!n.code || n.code === d.customer) ? n : null; }
+  function vArrQOk(o, d) { return !o.waiting && !vIsResv(o) && !vIsPrepayReply(o) && !!d.customer && customerMap.has(d.customer); }
+  function vArrQBtnHtml(o, d) {
+    if (!vArrQOk(o, d)) return "";
+    const q = arrQ.get(o.row);
+    const label = q ? (Date.now() - q.at > ARRQ_SLOW_MS ? "조회 대기 중…" : "조회 중…") : (vArrQShown(o, d) ? "다시 조회" : "미수조회");
+    return '<button type="button" class="v-arrq" data-act="arrq"' + (q ? " disabled" : "") + ">" + label + "</button>";
+  }
+  function vArrQBand(title, detail) {
+    return '<div class="v-band is-info v-arrqband" role="note"><span class="v-band__t"><b>' + escapeHtml(title) + "</b>" + (detail ? "<small>" + escapeHtml(detail) + "</small>" : "") + "</span></div>";
+  }
+  function vArrQBandHtml(o, d) {
+    const q = arrQ.get(o.row);
+    if (q) return Date.now() - q.at > ARRQ_SLOW_MS ? vArrQBand("PC가 다른 작업 중", "끝나면 바로 조회해요") : "";
+    const n = vArrQShown(o, d);
+    return n ? vArrQBand(n.title, n.detail) : "";
+  }
+  function vArrQPaint(row) {
+    const c = document.querySelector('#sms-list .sms-card[data-row="' + row + '"]');
+    if (c) smsRefreshCard(c);
+  }
+  async function vArrQuery(card, o, d) {
+    if (arrQ.has(o.row) || !vArrQOk(o, d)) return;
+    const q = { at: Date.now(), sent: 0, code: d.customer };
+    arrQ.set(o.row, q);
+    o.review = (o.review || []).filter((r) => String(r).indexOf(ARRQ_TAG) !== 0);   // 옛 결과는 지우고 새 결과를 기다린다(서버도 같이 지움)
+    smsRefreshCard(card);
+    let res = null;
+    try { res = await smsPost({ action: "request_arrears", row: o.row, dedupe_key: o.dedupe_key, customer_no: d.customer }); } catch (err) { /* 아래에서 안내 */ }
+    if (!res || !res.ok) {
+      arrQ.delete(o.row);
+      showToast(res && res.error === "not_pending" ? "이미 처리된 카드예요" : "미수조회 요청을 보내지 못했어요 — 다시 눌러 주세요");
+      vArrQPaint(o.row);
+      return;
+    }
+    q.sent = Date.now();
+    vArrQTick();
+  }
+  function vArrQTick() {
+    clearTimeout(arrQTimer);
+    if (!arrQ.size) return;
+    arrQTimer = setTimeout(async () => {
+      if (!document.hidden) await smsFetch();
+      arrQ.forEach((q, row) => vArrQPaint(row));   // '조회 대기 중…'으로 바뀌는 때를 반영
+      vArrQTick();
+    }, ARRQ_POLL_MS);
+  }
+  // 목록을 새로 받을 때마다: 기다리던 카드에 결과 줄이 왔으면 띠를 그리고 기다림을 끝낸다. t0 = 이 목록을 받기 시작한 시각
+  function vArrQSync(t0) {
+    arrQ.forEach((q, row) => {
+      const o = smsOrders.find((x) => x.row === row);
+      if (!o) { arrQ.delete(row); return; }   // 그새 승인·반려됨
+      const has = !!vArrQNote(o);
+      if (has && q.sent && t0 > q.sent) { arrQ.delete(row); haptic(20); vArrQPaint(row); return; }
+      if (has) o.review = o.review.filter((r) => String(r).indexOf(ARRQ_TAG) !== 0);   // 요청 전에 받기 시작한 목록의 옛 결과 — 새 결과로 착각하지 않게
+      if (Date.now() - q.at > ARRQ_GIVEUP_MS) { arrQ.delete(row); showToast("미수조회가 끝나지 않았어요 — 다시 눌러 주세요"); vArrQPaint(row); }
+    });
+  }
+
   function smsCardHtml(o) {
     if (vIsResv(o)) return vResvCardHtml(o);   // 예약 변경·취소 카드(전표 입력 카드와 다른 단순 카드)
     const d = smsGetDraft(o);
@@ -6430,7 +6514,7 @@
     const mergedTag = (o.review || []).find((r) => String(r).indexOf("[합침]") === 0);
     const mergedN = mergedTag ? ((String(mergedTag).match(/(\d+)개/) || [])[1] || "2") : "";
     const unsure = !!o.notes && (o.review || []).some((r) => V_UNSURE_RE.test(String(r)));   // AI 의견 버튼이 있으면 '확실하지 않음'은 버튼 글로(알약 하나 줄임)
-    const others = waitNote.concat((o.review || [])).filter((r) => String(r).indexOf(PREPAY_TAG) !== 0 && String(r).indexOf(DUP_TAG) !== 0 && String(r).indexOf("[품목확인]") !== 0 && String(r).indexOf("[주의]") !== 0 && String(r).indexOf("[합침]") !== 0)
+    const others = waitNote.concat((o.review || [])).filter((r) => String(r).indexOf(PREPAY_TAG) !== 0 && String(r).indexOf(DUP_TAG) !== 0 && String(r).indexOf("[품목확인]") !== 0 && String(r).indexOf("[주의]") !== 0 && String(r).indexOf("[합침]") !== 0 && String(r).indexOf(ARRQ_TAG) !== 0)
       .filter((r) => !(unsure && V_UNSURE_RE.test(String(r))))
       .filter((r) => !(hasAssumed && /수량 미기재|1로 가정/.test(String(r))))
       .filter((r) => !(hasUnresolved && /^품목을 못 정함/.test(String(r))));
@@ -6463,6 +6547,7 @@
       vCustHtml("", chips +
         '<input class="sms-input" inputmode="text" autocomplete="off" data-f="customer" placeholder="코드 또는 상호" aria-label="거래처 코드 또는 상호" value="' + escapeHtml(d.customer) + '">' +
           '<div class="cust-suggest" data-role="custsuggest" hidden></div>', "data-act") +
+      '<div data-role="arrq">' + vArrQBandHtml(o, d) + "</div>" +   // '미수조회' 결과 띠(2026-12-02)
       prepayHtml +
       dupHtml +
       pchkHtml +
@@ -6534,7 +6619,13 @@
     if (pin) { pin.checked = showPer; pin.disabled = vItemsDiffer(d); }
     // 주문 합계(입금과 맞는지 한눈에)
     const totEl = card.querySelector('[data-role="total"]');
-    if (totEl) { const tot = smsTotal(d); totEl.innerHTML = tot === null ? "" : "<span>합계</span><b>" + escapeHtml(depWon(tot)) + "</b>"; }
+    if (totEl) {   // '미수조회' 단추는 합계 글자 옆(2026-12-02) — 합계를 못 내는 카드에서도 단추는 보인다
+      const tot = smsTotal(d), ab = vArrQBtnHtml(o, d);
+      const th = (tot === null && !ab) ? "" : '<span class="v-total__l">' + (tot === null ? "" : "<span>합계</span>") + ab + "</span>" + (tot === null ? "" : "<b>" + escapeHtml(depWon(tot)) + "</b>");
+      if (totEl.dataset.h !== th) { totEl.innerHTML = th; totEl.dataset.h = th; }
+    }
+    const aqEl = card.querySelector('[data-role="arrq"]');
+    if (aqEl) { const ah = vArrQBandHtml(o, d); if (aqEl.innerHTML !== ah) aqEl.innerHTML = ah; }
     // 붙은 입금이 있으면 주문 합계와 다를 때만 경고(같으면 말없이 매출+수금 완납)
     const att = depAttachMap().get(row);
     const verdictEl = card.querySelector('[data-role="verdict"]');
@@ -7044,6 +7135,7 @@
       if (hn) { hn.innerHTML = vArrNoteHtml(o, d); hn.dataset.text = vArrHoldText(o, d) + "|" + (d.holdEditing ? "1" : "0"); }
       return;
     }
+    if (act === "arrq") { vArrQuery(card, o, d); return; }   // 미수조회 단추
     if (act === "chgcust") { d.edit = !d.edit; smsRefreshCard(card); return; }
     if (act === "rpedit") {   // 선입금 답장 글 직접 수정 열기/닫기. 열 때 지금 글을 편집 시작값으로 고정한다
       if (!d.replyEditing) { d.replyText = smsReplyText(o, d); d.replyEdited = true; }
@@ -8672,7 +8764,8 @@
   function rvStatHtml() {
     const z = (n) => (n ? "" : ' class="is-zero"');
     return '<div class="rv-stat"><span' + z(rvData.unpaid) + ">미입금<b>" + (rvData.unpaid || 0) + "</b></span><span" + z(rvData.partial) + ">일부 입금<b>" + (rvData.partial || 0) +
-      '</b></span><span class="' + (rvData.paid ? "is-ok" : "is-zero") + '">입금 완료<b>' + (rvData.paid || 0) + "</b></span></div>";
+      // 입금 완료 숫자를 누르면 맨 아래 '입금 완료' 목록으로 내려간다(2026-12-01 사장님: 미입금이 50곳 넘으면 내리기 오래 걸림). 0곳이면 누를 수 없다
+      '</b></span><span class="' + (rvData.paid ? 'is-ok is-jump" role="button" tabindex="0" data-rvact="jump" aria-label="입금 완료 목록으로 이동' : "is-zero") + '">입금 완료<b>' + (rvData.paid || 0) + "</b></span></div>";
   }
   function rvTotalHtml(rows) {
     const todo = rows.filter((r) => r.state !== "paid");
@@ -8722,7 +8815,7 @@
       h += '<div class="rv-sec">받을 곳 <small>' + todo.length + "곳</small>" + (selectable.length ? '<button type="button" class="gp-sub" data-rvact="all">' + (allOn ? "전체 해제" : "전체 선택") + "</button>" : "") + "</div>";
       h += todo.length ? '<div class="gp-card">' + todo.map(rvRowHtml).join("") + "</div>" : '<div class="gp-card"><div class="gp-msg">받을 곳이 없어요. 모두 입금됐어요 🎉</div></div>';
       // ④ 입금완료
-      if (paid.length) h += '<div class="rv-sec">입금 완료 <small>' + paid.length + "곳</small></div><div class=\"gp-card\">" + paid.map(rvRowHtml).join("") + "</div>";
+      if (paid.length) h += '<div class="rv-sec" id="rv-sec-paid">입금 완료 <small>' + paid.length + "곳</small></div><div class=\"gp-card\">" + paid.map(rvRowHtml).join("") + "</div>";
       h += '<div class="gp-foot">큰 금액 = 오늘까지의 잔고(문자에 붙는 거래내역서 금액) · 전월말 = 지난달 말까지 밀린 금액 · <span class="rv-warn">' + V_WARN_ICON + "</span> = 블랙리스트</div>";
       h += '<div class="gp-foot">입금 카드·수금전표가 생기면 저절로 입금 완료로 내려가요 · 30초마다 새로 확인</div>';
     }
@@ -8837,6 +8930,7 @@
     if (act === "run") rvRun();
     else if (act === "retry") { rvErr = ""; rvRender(); rvLoad(); }
     else if (act === "paid" || act === "unpaid") rvMark(b.dataset.code, act);
+    else if (act === "jump") { const t = document.getElementById("rv-sec-paid"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }
     else if (act === "ackmc") { alertAck(b.dataset.id, false); setTimeout(rvRender, 50); }
     else if (act === "all") {
       const list = rvRows().filter((r) => r.state !== "paid" && rvSelectable(r));
@@ -8987,6 +9081,7 @@
   })();
 
   async function smsFetch() {
+    const fetchT0 = Date.now();
     fcmRegister();
     depFetch();
     wdFetch();
@@ -9003,6 +9098,7 @@
       smsWaiting = (Array.isArray(data.waiting) ? data.waiting.map((w) => Object.assign(w, { waiting: true })) : []).filter((w) => !smsInflight.has("s" + w.row));   // 입금대기(백엔드가 옛 버전이면 없음)
       // 다른 기기에서 이미 처리돼 서버 목록에서 사라진 건의 초안은 정리한다(처리 중 카드의 초안은 실패하면 되살려야 하니 남긴다)
       Array.from(smsDraft.keys()).forEach((r) => { if (!smsOrders.some((o) => o.row === r) && !smsWaiting.some((o) => o.row === r) && !smsInflight.has("s" + r)) smsDraft.delete(r); });
+      vArrQSync(fetchT0);   // '미수조회' 결과가 왔는지
       smsRenderBanner();
       smsAutoOpenIfReady();
       const waitSig = smsWaiting.map((w) => w.row).join(",");

@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261202-045808" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261202-053258" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -6181,7 +6181,7 @@
     const cur = (r.current === null || r.current === undefined || r.current === "") ? NaN : Number(r.current);
     return !isNaN(cur) ? cur : Number((r.state === "partial" ? r.remaining : r.amount) || 0);
   }
-  function vArrKey(o, d) { const r = vArrOf(o, d); return r ? smsCode(r.code) : ""; }
+  function vArrKey(o, d) { const r = vArrOf(o, d); return r ? smsCode(r.code) : (vArrQHold(o, d) ? "q" + smsCode((d || smsGetDraft(o)).customer) : ""); }
   function vArrHtml(r) {
     const amt = vArrAmount(r), prev = Number((r.state === "partial" ? r.remaining : r.amount) || 0);
     const el = /^\d+$/.test(String(r.elapsed)) ? r.elapsed + "일째" : "";
@@ -6197,13 +6197,15 @@
   }
   function vArrHoldText(o, d) {
     if (d.holdEdited) return String(d.holdText || "");
+    const q = vArrQHold(o, d);   // 방금 조회한 현 잔고가 있으면 그 금액 + 이번 주문 합계로(사장님이 고른 문구)
+    if (q) return "미수금 " + rvWon(q.bal + (smsTotal(d) || 0)) + " 입금 부탁드립니다. 입금 확인 후 발송드리겠습니다";
     const r = vArrOf(o, d);
     return r ? "미수금 " + rvWon(vArrAmount(r)) + " 입금 확인 후 발송드리겠습니다" : "";
   }
   function vArrNoteHtml(o, d) {
     return d.holdEditing
       ? '보류하면 보낼 답장 <button type="button" data-act="arredit">✓ 수정 끝</button><textarea class="v-arr-ta" data-f="holdtext" rows="3">' + escapeHtml(vArrHoldText(o, d)) + "</textarea>"
-      : "보류하면 보낼 답장: “" + escapeHtml(vArrHoldText(o, d)) + '” <button type="button" data-act="arredit">고치기 ›</button>';
+      : "보류하면 보낼 답장: “" + escapeHtml(vArrHoldText(o, d)) + "”" + (vArrQHold(o, d) ? " + 거래내역서(" + escapeHtml(rvMd(vArrQHold(o, d).from)) + "~오늘)" : "") + ' <button type="button" data-act="arredit">고치기 ›</button>';
   }
   function vArrActionsHtml(o, d) {
     // 2026-12-01: 맨 아랫줄은 다른 카드와 똑같이 [반려][그대로 발송] — 손에 익은 자리(왼쪽=반려)를 지킨다. '입금까지 보류'는 그 위에 한 줄로 따로,
@@ -6230,7 +6232,8 @@
     clearTimeout(vArrArmed.get(row));
     vArrArmed.delete(row);
     btn.classList.remove("is-armed");
-    const body = { action: "reply_prepay", row: row, dedupe_key: o.dedupe_key, customer_no: d.customer, reply_text: text,
+    const qh = vArrQHold(o, d);   // '@미수내역서=시작일' 지시줄: PC가 그 날짜부터 오늘까지 거래내역서를 뽑아 답장에 붙인다(손님에게는 안 보임)
+    const body = { action: "reply_prepay", row: row, dedupe_key: o.dedupe_key, customer_no: d.customer, reply_text: text + (qh ? "\n@미수내역서=" + qh.from : ""),
       items: d.items.map((it) => ({ product_name: it.product, quantity: it.qty, ship_date: it.date || "" })) };
     card.dataset.busy = "1";
     btn.disabled = true;
@@ -6422,7 +6425,14 @@
     const line = (o.review || []).find((r) => String(r).indexOf(ARRQ_TAG) === 0);
     if (!line) return null;
     const p = String(line).slice(ARRQ_TAG.length).split(" | ").map((x) => x.trim());
-    return { title: p[0] || "", detail: p[1] || "", code: smsCode(p[2] || "") };
+    return { title: p[0] || "", detail: p[1] || "", code: smsCode(p[2] || ""), from: SMS_DATE_RE.test(p[3] || "") ? p[3] : "", bal: Number(p[4]) || 0 };
+  }
+  // 미수조회에서 미수가 나온 카드(2026-12-02 사장님): '입금까지 보류'를 누르면 [마지막 입금 뒤 첫 전표일 ~ 오늘] 거래내역서와 입금 안내 답장을 보내고 입금대기로 넘긴다.
+  // 미수금 점검 목록에 없는 거래처도 이 조회 결과만으로 보류 단추가 나온다. 입금 카드가 붙은 주문·입금대기·선입금 답장·예약 카드는 제외.
+  function vArrQHold(o, d) {
+    if (!o || o.waiting || vIsResv(o) || vIsPrepayReply(o) || depAttachMap().get(o.row)) return null;
+    const n = vArrQShown(o, d || smsGetDraft(o));
+    return n && n.from && n.bal > 0 ? n : null;
   }
   // 카드의 거래처를 조회한 뒤에 바꿨으면 그 결과는 보여 주지 않는다(다른 거래처의 미수를 이 거래처 것으로 읽지 않게)
   function vArrQShown(o, d) { const n = vArrQNote(o); return n && (!n.code || n.code === d.customer) ? n : null; }
@@ -6541,7 +6551,7 @@
           (o.notes ? vAiBodyHtml(o) : "") +
         "</div>"
       : "";
-    return '<article class="sms-card' + (vShowPer(d) ? " is-peritem" : "") + (isCaution ? " is-caution" : "") + (mergedN ? " is-merged" : "") + (rp ? " is-prepay-reply" : "") + '" data-arr="' + (arr ? smsCode(arr.code) : "") + '" data-row="' + o.row + '">' +
+    return '<article class="sms-card' + (vShowPer(d) ? " is-peritem" : "") + (isCaution ? " is-caution" : "") + (mergedN ? " is-merged" : "") + (rp ? " is-prepay-reply" : "") + '" data-arr="' + vArrKey(o, d) + '" data-row="' + o.row + '">' +
       vTopHtml(rp ? "prepay" : att ? "both" : "order", smsFmtMsgTime(o.message_at), mergedN, vSplit(o)) +
       // 거래처 이름은 항상 맨 윗줄 바로 아래(2026-11-21): 띠가 이름 위에 쌓이면 카드마다 이름 자리가 달라져 훑어보기 어려웠다. 띠는 이름 아래로
       vCustHtml("", chips +
@@ -6563,7 +6573,7 @@
       (att ? depAttachedHtml(att, d) : "") +
       '<div class="c-sec" data-role="reply"' + (rp ? ' data-label="보낼 답장"' : "") + ">" + smsReplyHtml(o, d) + "</div>" +
       '<div class="sms-problem" data-role="problems"></div>' +
-      (arr ? vArrActionsHtml(o, d) :
+      (arr || vArrQHold(o, d) ? vArrActionsHtml(o, d) :
       '<div class="sms-actions">' +
         '<button type="button" class="sms-reject" data-act="reject">반려</button>' +
         '<button type="button" class="sms-approve is-sale" data-act="approve"><b>승인</b><small></small></button>' +
@@ -6656,7 +6666,7 @@
       hb.disabled = card.dataset.busy === "1";
       hb.classList.toggle("is-blocked", problems.length > 0);
       const hn = card.querySelector('[data-role="arrnote"]');
-      const hk = vArrHoldText(o, d) + "|" + (d.holdEditing ? "1" : "0");
+      const hk = vArrHoldText(o, d) + "|" + (d.holdEditing ? "1" : "0") + "|" + ((vArrQHold(o, d) || {}).from || "");
       if (hn && hn.dataset.text !== hk && !(d.holdEditing && hn.querySelector("textarea"))) { hn.dataset.text = hk; hn.innerHTML = vArrNoteHtml(o, d); }
     }
     vMarkProblems(card, smsProblemEls(card, d, problems));
@@ -7132,7 +7142,7 @@
       if (!d.holdEditing) { d.holdText = vArrHoldText(o, d); d.holdEdited = true; }
       d.holdEditing = !d.holdEditing;
       const hn = card.querySelector('[data-role="arrnote"]');
-      if (hn) { hn.innerHTML = vArrNoteHtml(o, d); hn.dataset.text = vArrHoldText(o, d) + "|" + (d.holdEditing ? "1" : "0"); }
+      if (hn) { hn.innerHTML = vArrNoteHtml(o, d); hn.dataset.text = vArrHoldText(o, d) + "|" + (d.holdEditing ? "1" : "0") + "|" + ((vArrQHold(o, d) || {}).from || ""); }
       return;
     }
     if (act === "arrq") { vArrQuery(card, o, d); return; }   // 미수조회 단추

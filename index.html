@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261202-053258" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261203-062245" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2437,6 +2437,37 @@
   .page #bl-btn .restart-app-ico { background: #E0F6F8; color: #0B93A6; }
   .page #rv-btn .restart-app-ico { background: #FFEDEE; color: #E5384A; }
   .page #pf-btn .restart-app-ico { background: #ECEEFE; color: #4651C8; }
+  /* ═══ 밝은내일 직출고(2026-12-03): 바로가기 '밝은내일'(트럭) → 출고일·품목 수량 → 주문정보 type=direct ═══ */
+  .page #ds-btn .restart-app-ico { background: #E6F4EA; color: #1E7A3C; }
+  #ds-sheet .sms-sheet__head { border-bottom: 0; padding-left: 20px; padding-right: 20px; }
+  #ds-sheet .ds-body { max-width: 480px; margin: 0 auto; padding: 8px 16px calc(40px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
+  #ds-sheet .ds-card { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 18px; box-shadow: var(--shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  #ds-sheet .ds-label { font-size: 12px; font-weight: 800; letter-spacing: 0.3px; color: var(--ink-faint); margin-bottom: 8px; }
+  #ds-sheet .ds-input { width: 100%; box-sizing: border-box; min-height: 48px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface-2); padding: 0 14px; font-family: var(--font-sans); font-size: 16px; color: var(--ink); }
+  #ds-sheet .ds-vdate { font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
+  #ds-sheet .ds-vdate b { color: var(--ink); font-weight: 800; }
+  #ds-sheet .ds-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
+  #ds-sheet .ds-row + .ds-row { border-top: 1px solid var(--line); }
+  #ds-sheet .ds-name { font-size: 16px; font-weight: 700; color: var(--ink); min-width: 0; word-break: keep-all; }
+  #ds-sheet .ds-row.is-main .ds-name { font-size: 18px; font-weight: 800; }
+  #ds-sheet .ds-step { display: flex; align-items: center; gap: 6px; flex: none; }
+  #ds-sheet .ds-step button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; }
+  #ds-sheet .ds-step input { width: 76px; height: 44px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); text-align: center; font-family: var(--font-sans); font-size: 18px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #ds-sheet .ds-step input.has-qty { border-color: #1E7A3C; box-shadow: 0 0 0 2px rgba(30,122,60,0.15); }
+  #ds-sheet .ds-more { align-self: flex-start; border: 0; background: transparent; padding: 6px 0; font-family: var(--font-sans); font-size: 14px; font-weight: 700; color: var(--ink-soft); cursor: pointer; }
+  #ds-sheet .ds-more[hidden] { display: none; }
+  #ds-sheet .ds-go { height: 54px; border: 0; border-radius: 14px; background: #1E7A3C; color: #fff; font-family: var(--font-sans); font-size: 17px; font-weight: 800; cursor: pointer; }
+  #ds-sheet .ds-go:disabled { background: var(--surface-2); color: var(--ink-faint); cursor: default; }
+  /* 공용 확인창은 전체 화면 창(z 45) 위에 떠야 한다 — 창 안에서 uiConfirm을 부르면 뒤에 가려 못 눌렀다(밝은내일·입금 리마인더 삭제, 2026-12-03) */
+  #ui-confirm { z-index: 50; }
+  /* 도매라 30박스 이상이 흔하다 → 숫자 칸 직접 입력 + 백김치 빠른 수량 단추(2026-12-03 사장님 요청) */
+  #ds-sheet .ds-quick { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 12px; }
+  #ds-sheet .ds-quick button { flex: 1 1 0; min-width: 52px; height: 40px; border-radius: 20px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font-family: var(--font-sans); font-size: 15px; font-weight: 800; cursor: pointer; font-variant-numeric: tabular-nums; }
+  #ds-sheet .ds-quick button.is-on { border-color: #1E7A3C; background: #E6F4EA; color: #1E7A3C; }
+  #ds-sheet .ds-typehint { font-size: 12.5px; color: var(--ink-faint); margin-top: -6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  #ds-sheet .ds-step input { -moz-appearance: textfield; appearance: textfield; }
+  #ds-sheet .ds-step input::-webkit-inner-spin-button, #ds-sheet .ds-step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #ds-sheet .ds-hint { font-size: 13px; color: var(--ink-faint); line-height: 1.5; }
   /* ⑤ 숫자 배지(미수금·화물추적) */
   .tile-badge { position: absolute; top: 0; left: calc(50% + 12px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; box-sizing: border-box;
     background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--surface); font-variant-numeric: tabular-nums; }
@@ -2496,6 +2527,12 @@
   .rv-total .rv-stat .is-jump:active { background: var(--surface-2); }
   .rv-total .rv-stat .is-jump b::after { content: " ↓"; font-size: 13px; font-weight: 700; }
   #rv-sec-paid { scroll-margin-top: 84px; }
+  /* 2026-12-03 카톡 거래처·월결제·독촉 지정 번호: 카톡 줄은 체크 칸이 없어 입금 완료 줄처럼 왼쪽부터 */
+  .rv-row.is-nochk .rv-row__who { grid-column: 1 / 3; }
+  .rv-row.is-nochk .rv-row__sub, .rv-row.is-nochk .rv-row__foot { grid-column: 1 / 4; }
+  .rv-mark { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+  .rv-row__sub .rv-dun { color: var(--ink-soft); font-weight: 600; }
+  .rv-sec__note { padding: 2px 4px 0; font-size: 12.5px; font-weight: 500; color: var(--ink-faint); }
   .rv-total .rv-stat .is-zero b { font-weight: 700; color: var(--ink-faint); }
   /* 거래처 입력 중엔 아래 띠(수금처리·전표일자·등록 버튼)를 풀어 원래 자리(카드 맨 끝)로(2026-11-19 사장님):
      키보드가 열리면 보이는 높이 ~480px 중 띠가 ~195px를 덮어 후보 목록이 머리글만 보였다. 자리는 그대로라 화면이 안 덜컹인다. */
@@ -2928,6 +2965,10 @@
         <svg class="restart-app-ico" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
         <span>손익</span>
       </button>
+      <button class="restart-app-btn" id="ds-btn" type="button" aria-label="밝은내일 직출고" title="밝은내일 직출고(출고요청서·거래명세서 팩스)">
+        <svg class="restart-app-ico" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h13v11H1z"/><path d="M14 10h4.5l3.5 3.5V17h-8z"/><circle cx="5.5" cy="18.5" r="1.8"/><circle cx="17.5" cy="18.5" r="1.8"/></svg>
+        <span>밝은내일</span>
+      </button>
     </div>
     <button class="restart-app-btn" id="restart-app-btn" type="button" aria-label="상도인 재부팅" title="상도인 재부팅">
       <svg class="restart-app-ico" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
@@ -2953,6 +2994,30 @@
   <div class="sms-bulk" id="sms-bulk" hidden>
     <button class="sms-bulk__btn" id="sms-reject-all" type="button">전체 반려</button>
     <div class="sms-bulk__hint">직접 입력한 카드를 한꺼번에 치웁니다 (AI 학습 제외)</div></div>
+</div>
+
+<!-- 밝은내일 직출고(2026-12-03): 전화 주문 → 출고일·품목 수량 → PC가 토요일 전표(제주무박사·최가네김치) + 출고요청서·거래명세서 팩스 -->
+<div class="sms-sheet" id="ds-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ds-sheet-title">
+  <div class="sms-sheet__head">
+    <div><div class="sms-sheet__title" id="ds-sheet-title">밝은내일 직출고</div></div>
+    <button class="sms-sheet__close" id="ds-sheet-close" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="ds-body">
+    <div class="ds-card">
+      <div>
+        <div class="ds-label">출고일 (창고에 가지러 오는 날)</div>
+        <input id="ds-date" class="ds-input" type="date" />
+      </div>
+      <div class="ds-vdate" id="ds-vdate"></div>
+    </div>
+    <div class="ds-card">
+      <div class="ds-label" style="margin:0">품목 (박스)</div>
+      <div id="ds-items"></div>
+      <button class="ds-more" id="ds-more" type="button">다른 품목 ▾</button>
+    </div>
+    <button class="ds-go" id="ds-go" type="button" disabled>출고 요청</button>
+    <div class="ds-hint">누르면 PC가 밝은내일·최가네김치 전표를 넣고, 창고에 출고요청서·밝은내일에 거래명세서를 팩스로 보내요.</div>
+  </div>
 </div>
 
 <!-- 알림함(전체 화면): 확인 안 한 경고·주의 알림을 카드로 보여 준다. [확인함]을 눌러야 사라진다. -->
@@ -3955,7 +4020,7 @@
         const dayKey = logDayKey(o.timestamp);
         const divider = dayKey && dayKey !== lastDay ? '<div class="log-day">' + escapeHtml(logDayLabel(o.timestamp)) + "</div>" : "";
         if (dayKey) lastDay = dayKey;
-        const kind = o.type === "jejuclose" ? "jejuclose" : o.type === "stock" ? "stock" : o.type === "collect" ? "collect" : o.type === "statement" ? "statement" : o.type === "expense" ? "expense" : o.type === "reply" ? "reply" : o.type === "resv" ? "resv" : "sale";
+        const kind = o.type === "jejuclose" ? "jejuclose" : o.type === "stock" ? "stock" : o.type === "collect" ? "collect" : o.type === "statement" ? "statement" : o.type === "expense" ? "expense" : o.type === "reply" ? "reply" : o.type === "resv" ? "resv" : o.type === "direct" ? "direct" : "sale";
         // 수금처리(완납)까지 같이 처리된 매출전표는 배지를 "매출완납"으로 구분해 보여준다.
         const salePaid = kind === "sale" && !!o.mark_paid;
         const timeStr = fmtLogTime(o.timestamp);
@@ -3972,6 +4037,10 @@
           let rv = {}; try { rv = JSON.parse(o.product_name || "{}"); } catch (err) { rv = {}; }
           const rvText = rv.action === "cancel" ? "예약 취소" : "예약 변경 · " + (rv.items || []).map((it) => String(it.product_name || "").replace(/<[^>]*>/g, "").replace("제주절임무", "절임무") + " " + it.quantity).join(", ");
           sub = '<span class="sub-line"><span class="sub-product">' + escapeHtml(rvText) + "</span></span>" + (o.voucher_date ? '<span class="sub-line"><span class="sub-qty">출고 ' + escapeHtml(o.voucher_date.slice(5).replace("-", "/")) + "</span></span>" : "");
+        } else if (kind === "direct") {   // 밝은내일 직출고(2026-12-03): D열 JSON {ship_date, items}
+          let dv = {}; try { dv = JSON.parse(o.product_name || "{}"); } catch (err) { dv = {}; }
+          const dvText = (dv.items || []).map((it) => String(it.product_name || "").replace(/<[^>]*>/g, "").replace("제주절임무", "절임무") + " " + it.quantity).join(", ");
+          sub = '<span class="sub-line"><span class="sub-product">' + escapeHtml(dvText) + "</span></span>" + (o.voucher_date ? '<span class="sub-line"><span class="sub-qty">출고 ' + escapeHtml(o.voucher_date.slice(5).replace("-", "/")) + "</span></span>" : "");
         } else if (kind === "jejuclose") {   // 제주 마감 사업장별 발송현황(2026-11-21): I열 note = [{name, id}]
           sub = '<span class="sub-line"><span class="sub-product">절임무 발송현황</span></span>';
         } else if (kind === "stock") {   // 인천 마감 뒤 재고내역서(2026-11-23): I열 note = [{name, id}]
@@ -4044,7 +4113,7 @@
         return divider + (
           '<div class="log-item" data-kind="' + kind + '">' +
             '<span class="kind-badge kind-' + kind + (salePaid ? ' kind-sale-paid' : '') + '">' +
-              (kind === "jejuclose" ? "마감" : kind === "stock" ? "재고" : kind === "collect" ? "수금" : kind === "expense" ? "출금" : kind === "reply" ? "답장" : kind === "resv" ? "예약" : kind === "statement" ? "명세서" : salePaid ? "매출<i>완납</i>" : "매출") + "</span>" +
+              (kind === "jejuclose" ? "마감" : kind === "stock" ? "재고" : kind === "collect" ? "수금" : kind === "expense" ? "출금" : kind === "reply" ? "답장" : kind === "resv" ? "예약" : kind === "direct" ? "직출고" : kind === "statement" ? "명세서" : salePaid ? "매출<i>완납</i>" : "매출") + "</span>" +
             '<div class="log-text">' +
               '<div class="main">' + main + "</div>" +
               '<div class="sub">' + logSubWithTime(sub, timeStr) + "</div>" +
@@ -7704,6 +7773,98 @@
     finally { smsBootStep("d"); }
   }
 
+  // ── 밝은내일 직출고(2026-12-03): 출고일 뒤 첫 토요일(다음 달이면 지난 토요일)이 전표일자 — 계산은 PC(src/direct_ship.py)와 같다 ──
+  const DS_CUSTOMER = "5045";
+  const DS_PRODUCTS = [["백김치", "백김치"], ["쪽파김치", "쪽파김치"], ["양념다대기(10kg)", "김치속(10kg) · 양념다대기"], ["쌈무", "쌈무"], ["갓김치", "갓김치"], ["무김치", "보쌈무김치"], ["제주절임무<인천창고>", "제주절임무 종이박스"]];
+  const dsSheet = document.getElementById("ds-sheet");
+  const dsDate = document.getElementById("ds-date");
+  const dsVdate = document.getElementById("ds-vdate");
+  const dsItemsEl = document.getElementById("ds-items");
+  const dsMore = document.getElementById("ds-more");
+  const dsGo = document.getElementById("ds-go");
+  let dsShowAll = false, dsReqId = "";
+  function dsParse(iso) { const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(iso || "")); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; }
+  function dsSaturday(ship) {
+    const wd = ship.getDay();   // 0=일 … 6=토
+    if (wd === 6) return new Date(ship);
+    const nxt = new Date(ship); nxt.setDate(ship.getDate() + (6 - wd));
+    if (nxt.getMonth() === ship.getMonth()) return nxt;
+    const prv = new Date(ship); prv.setDate(ship.getDate() - (wd + 1));
+    return prv;
+  }
+  window.dsSaturday = dsSaturday;
+  function dsMD(d) { return (d.getMonth() + 1) + "/" + d.getDate() + "(" + "일월화수목금토".charAt(d.getDay()) + ")"; }
+  function dsQty(i) { const el = document.getElementById("ds-q" + i); const n = el ? Math.floor(Number(el.value)) : 0; return isFinite(n) && n > 0 ? Math.min(n, 9999) : 0; }
+  function dsItems() { return DS_PRODUCTS.map((p, i) => ({ product_name: p[0], quantity: dsQty(i) })).filter((x) => x.quantity > 0); }
+  function dsUpdate() {
+    const ship = dsParse(dsDate.value);
+    if (ship) {
+      const sat = dsSaturday(ship), moved = sat < ship;
+      dsVdate.innerHTML = "전표일자 <b>" + dsMD(sat) + "</b> · 비고 <b>" + (ship.getMonth() + 1) + "/" + ship.getDate() + " 직출고</b>" +
+        (moved ? "<br>다음 토요일이 다음 달이라 지난 토요일로 넣어요" : "") + (ship.getDay() === 6 ? "<br>토요일은 창고 휴무예요 — 날짜를 확인하세요" : "");
+    } else dsVdate.textContent = "";
+    DS_PRODUCTS.forEach((p, i) => { const el = document.getElementById("ds-q" + i); if (el) el.classList.toggle("has-qty", dsQty(i) > 0); });
+    dsItemsEl.querySelectorAll("button[data-dsq]").forEach((b) => b.classList.toggle("is-on", Number(b.dataset.dsq) === dsQty(0)));
+    dsGo.disabled = !(ship && dsItems().length);
+  }
+  function dsRender() {
+    const keep = DS_PRODUCTS.map((p, i) => dsQty(i));
+    dsItemsEl.innerHTML = DS_PRODUCTS.map((p, i) => (i === 0 || dsShowAll || keep[i] ?
+      '<div class="ds-row' + (i === 0 ? " is-main" : "") + '"><div class="ds-name">' + escapeHtml(p[1]) + '</div><div class="ds-step">' +
+      '<button type="button" data-ds="' + i + '" data-d="-1" aria-label="빼기">−</button>' +
+      '<input id="ds-q' + i + '" type="number" inputmode="numeric" min="0" max="9999" value="' + (keep[i] || "") + '" placeholder="0" />' +
+      '<button type="button" data-ds="' + i + '" data-d="1" aria-label="더하기">+</button></div></div>' +
+      (i === 0 ? '<div class="ds-quick">' + DS_QUICK.map((n) => '<button type="button" data-dsq="' + n + '">' + n + '</button>').join("") + '</div>' +
+        '<div class="ds-typehint">가운데 숫자 칸을 누르면 직접 입력할 수 있어요</div>' : "") : "")).join("");
+    dsMore.hidden = dsShowAll;
+    dsUpdate();
+  }
+  const DS_QUICK = [10, 20, 30, 40, 50];
+  dsItemsEl.addEventListener("click", (e) => {
+    const q = e.target.closest("button[data-dsq]");
+    if (q) { document.getElementById("ds-q0").value = q.dataset.dsq; dsUpdate(); return; }
+    const b = e.target.closest("button[data-ds]"); if (!b) return;
+    const el = document.getElementById("ds-q" + b.dataset.ds);
+    el.value = Math.max(0, dsQty(Number(b.dataset.ds)) + Number(b.dataset.d)) || "";
+    dsUpdate();
+  });
+  dsItemsEl.addEventListener("input", dsUpdate);
+  dsItemsEl.addEventListener("focusin", (e) => { if (e.target.matches("input")) setTimeout(() => { try { e.target.select(); } catch (_) {} }, 0); });   // 누르면 숫자 전체 선택 → 바로 새 숫자로 덮어씀
+  dsDate.addEventListener("input", dsUpdate);
+  dsMore.addEventListener("click", () => { dsShowAll = true; dsRender(); });
+  function dsOpen() {
+    dsShowAll = false; dsItemsEl.innerHTML = ""; dsDate.value = ymd(new Date()); dsReqId = "";
+    dsRender();
+    dsSheet.hidden = false; document.body.style.overflow = "hidden";
+  }
+  function dsClose() { dsSheet.hidden = true; document.body.style.overflow = ""; }
+  document.getElementById("ds-btn").addEventListener("click", dsOpen);
+  document.getElementById("ds-sheet-close").addEventListener("click", dsClose);
+  dsGo.addEventListener("click", async () => {
+    const ship = dsParse(dsDate.value), items = dsItems();
+    if (!ship || !items.length || dsGo.disabled) return;
+    const sat = dsSaturday(ship);
+    const lines = items.map((x) => "· " + DS_PRODUCTS.find((p) => p[0] === x.product_name)[1] + " " + x.quantity + "박스").join("\n");
+    const ok = await uiConfirm("밝은내일 직출고\n\n출고일 " + dsMD(ship) + "\n" + lines + "\n\n전표일자 " + dsMD(sat) + " · 비고 " + (ship.getMonth() + 1) + "/" + ship.getDate() + " 직출고\n창고·밝은내일에 팩스를 보냅니다.");
+    if (!ok) return;
+    if (!dsReqId) dsReqId = "ds-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);   // 같은 요청을 두 번 보내도 한 줄만 생기게
+    dsGo.disabled = true; dsGo.textContent = "보내는 중…";
+    try {
+      const res = await smsPost({ action: "direct_ship", customer_no: DS_CUSTOMER, ship_date: dsDate.value, items: items, request_id: dsReqId });
+      if (res.ok) {
+        haptic([0, 18, 60, 18]);
+        showToast("직출고 요청됨 · 전표 " + dsMD(sat));
+        dsClose();
+      } else {
+        showToast(res.error === "unauthorized" ? "서버가 아직 직출고를 몰라요(백엔드 배포 필요)" : "요청 실패: " + (res.error || ""));
+      }
+    } catch (err) {
+      showToast("요청 실패: 인터넷 연결을 확인하고 다시 시도해주세요.");
+    }
+    dsGo.textContent = "출고 요청";
+    dsUpdate();
+  });
+
   // ── 입금 리마인더: 거래처+알림일자만 등록. 알림일자 아침 9시까지 입금이 없으면 푸시(백엔드가 확인) ──────────────
   const rmSheet = document.getElementById("rm-sheet");
   const rmInput = document.getElementById("rm-customer");
@@ -8718,7 +8879,13 @@
     const md = (d.getMonth() + 1) + "/" + d.getDate() + "(" + "일월화수목금토".charAt(d.getDay()) + ") " + hm;
     return days > 0 ? md.split(" ")[0] + " · " + days + "일 전" : md;   // 지난 날은 시각을 뺀다(한 줄에 들어가게, 2026-11-28)
   }
-  function rvSelectable(r) { return r.state !== "paid" && r.sms !== "요청" && r.sms !== "예약"; }
+  function rvSelectable(r) { return r.state !== "paid" && !r.kakao && r.sms !== "요청" && r.sms !== "예약"; }   // 카톡 거래처는 독촉 문자를 안 보낸다(2026-12-03)
+  // 독촉 지정 번호는 끝 4자리만(010-****-0369). 앞 0이 빠진 번호도 시트와 같게 본다
+  function rvPhoneMask(p) {
+    const d = String(p || "").replace(/\D/g, "");
+    if (d.length < 8) return "";
+    return (d.length >= 10 ? d.slice(0, d.length - 8) : d.slice(0, 3)) + "-****-" + d.slice(-4);
+  }
   function rvRows() { return rvData && Array.isArray(rvData.rows) ? rvData.rows : []; }
   function rvSelected() { return rvRows().filter((r) => rvSel.has(r.code) && rvSelectable(r)); }
   function rvBusyNow() {
@@ -8751,17 +8918,22 @@
     const hasCol = !!(r.last_collect && r.last_collect !== "없음");
     const sub = [el && (hasCol || /일 경과$/.test(el)) ? '<span class="is-days">' + escapeHtml(el) + "</span>" : "",   // 수금 이력이 없을 땐 경과 칸 글('수금 이력 없음' 등)을 겹쳐 쓰지 않는다
       "<span>" + (hasCol ? "마지막 수금 " + escapeHtml(rvMd(r.last_collect)) : "수금 이력 없음") + "</span>",
-      r.start ? "<span>미수 시작 " + escapeHtml(rvMd(r.start)) + "</span>" : ""].filter(Boolean).join("<i>·</i>");
+      r.start ? "<span>미수 시작 " + escapeHtml(rvMd(r.start)) + "</span>" : "",
+      !r.kakao && rvPhoneMask(r.dun_phone) ? '<span class="rv-dun">독촉 → ' + escapeHtml(rvPhoneMask(r.dun_phone)) + "</span>" : ""].filter(Boolean).join("<i>·</i>");
     const amt = r.state === "partial" ? r.remaining : r.amount;
+    const noChk = paid || !!r.kakao;
     // 큰 금액 = 오늘까지의 잔고(문자에 붙는 거래내역서 금액). 전월 말 금액과 다를 때만 아래에 작게 덧붙인다(2026-11-23 '현재 잔고' → 11-28 큰 글씨로)
     const cur = (r.current === null || r.current === undefined || r.current === "") ? null : Number(r.current);
-    const amtHtml = (!paid && cur !== null && !isNaN(cur) && cur !== Number(amt))   // 2026-12-01: 아래에 보여 주는 금액(amt)과 비교 — 일부 입금 줄에서 같은 금액이 두 줄로 나왔다
-      ? '<span class="rv-row__amt">' + rvWon(cur) + "</span><small>전월말 " + rvWon(amt) + "</small>"
+    const diff = !paid && cur !== null && !isNaN(cur) && cur !== Number(amt);   // 2026-12-01: 아래에 보여 주는 금액(amt)과 비교 — 일부 입금 줄에서 같은 금액이 두 줄로 나왔다
+    // 월결제는 지난달 합계가 낼 금액(독촉 문자 'N월 합계금액'과 같은 금액) → 큰 글씨는 전월말, 오늘 잔고는 '이번 달 포함'으로 작게(2026-12-03)
+    const amtHtml = diff && r.monthly
+      ? '<span class="rv-row__amt">' + rvWon(amt) + "</span><small>이번 달 포함 " + rvWon(cur) + "</small>"
+      : diff ? '<span class="rv-row__amt">' + rvWon(cur) + "</span><small>전월말 " + rvWon(amt) + "</small>"
       : '<span class="rv-row__amt">' + rvWon(amt) + "</span>";
-    const tags = (rvStateTag(r) + rvSmsTag(r)) || (paid ? "" : '<span class="rv-tag is-none">문자 보낸 적 없음</span>');
-    return '<div class="rv-row' + (paid ? " is-paid" : "") + '" data-code="' + escapeHtml(r.code) + '">' +
-      (paid ? "" : '<input type="checkbox" class="rv-chk" data-rvchk="' + escapeHtml(r.code) + '" aria-label="' + escapeHtml(r.name) + ' 선택"' + (rvSel.has(r.code) && rvSelectable(r) ? " checked" : "") + (rvSelectable(r) ? "" : " disabled") + ">") +
-      '<div class="rv-row__who"><div class="rv-row__code">' + escapeHtml(r.code) + (r.black ? '<span class="rv-warn" role="img" aria-label="블랙리스트" title="블랙리스트">' + V_WARN_ICON + "</span>" : "") + "</div>" +
+    const tags = (rvStateTag(r) + rvSmsTag(r)) || (paid || r.kakao ? "" : '<span class="rv-tag is-none">문자 보낸 적 없음</span>');
+    return '<div class="rv-row' + (paid ? " is-paid" : "") + (noChk ? " is-nochk" : "") + '" data-code="' + escapeHtml(r.code) + '">' +
+      (noChk ? "" : '<input type="checkbox" class="rv-chk" data-rvchk="' + escapeHtml(r.code) + '" aria-label="' + escapeHtml(r.name) + ' 선택"' + (rvSel.has(r.code) && rvSelectable(r) ? " checked" : "") + (rvSelectable(r) ? "" : " disabled") + ">") +
+      '<div class="rv-row__who"><div class="rv-row__code">' + escapeHtml(r.code) + (r.monthly ? '<span class="rv-mark">월결제</span>' : "") + (r.black ? '<span class="rv-warn" role="img" aria-label="블랙리스트" title="블랙리스트">' + V_WARN_ICON + "</span>" : "") + "</div>" +
       '<div class="rv-row__name">' + escapeHtml(r.name) + "</div></div>" +
       '<div class="rv-row__amtbox">' + amtHtml + "</div>" +
       '<div class="rv-row__sub">' + sub + "</div>" +
@@ -8782,7 +8954,7 @@
     let now = 0, prev = 0;
     todo.forEach((r) => {
       const a = Number(r.state === "partial" ? r.remaining : r.amount) || 0;
-      const c = (r.current === null || r.current === undefined || r.current === "" || isNaN(Number(r.current))) ? a : Number(r.current);
+      const c = (r.monthly || r.current === null || r.current === undefined || r.current === "" || isNaN(Number(r.current))) ? a : Number(r.current);   // 월결제는 줄의 큰 금액처럼 지난달 합계로
       prev += a; now += c;
     });
     return '<div class="gp-card rv-total"><div class="rv-total__top"><div class="rv-total__l"><div class="rv-total__cap">받을 금액 · ' + todo.length + "곳</div>" +
@@ -8818,15 +8990,18 @@
       const mc = rvMcAlert();
       if (mc) h += '<div class="rv-note">이 점검 알림은 확인함을 누르기 전까지 1시간마다 다시 와요. <button type="button" class="rv-act" data-rvact="ackmc" data-id="' + escapeHtml(mc.id) + '">알림 확인함</button></div>';
       // ③ 받을 곳
-      const todo = rows.filter((r) => r.state !== "paid");
+      const todoAll = rows.filter((r) => r.state !== "paid");
+      const todo = todoAll.filter((r) => !r.kakao);
+      const kakao = todoAll.filter((r) => r.kakao);   // 카톡 거래처: 문자 보낼 목록과 섞지 않고 아래에 따로(2026-12-03)
       const paid = rows.filter((r) => r.state === "paid");
       const selectable = todo.filter(rvSelectable);
       const allOn = selectable.length > 0 && selectable.every((r) => rvSel.has(r.code));
       h += '<div class="rv-sec">받을 곳 <small>' + todo.length + "곳</small>" + (selectable.length ? '<button type="button" class="gp-sub" data-rvact="all">' + (allOn ? "전체 해제" : "전체 선택") + "</button>" : "") + "</div>";
-      h += todo.length ? '<div class="gp-card">' + todo.map(rvRowHtml).join("") + "</div>" : '<div class="gp-card"><div class="gp-msg">받을 곳이 없어요. 모두 입금됐어요 🎉</div></div>';
+      h += todo.length ? '<div class="gp-card">' + todo.map(rvRowHtml).join("") + "</div>" : '<div class="gp-card"><div class="gp-msg">' + (kakao.length ? "문자로 받을 곳이 없어요" : "받을 곳이 없어요. 모두 입금됐어요 🎉") + "</div></div>";
+      if (kakao.length) h += '<div class="rv-sec">카톡 거래처 <small>' + kakao.length + '곳</small></div><div class="rv-sec__note">독촉 문자를 보내지 않아요 · 카톡으로 직접 연락하세요</div><div class="gp-card">' + kakao.map(rvRowHtml).join("") + "</div>";
       // ④ 입금완료
       if (paid.length) h += '<div class="rv-sec" id="rv-sec-paid">입금 완료 <small>' + paid.length + "곳</small></div><div class=\"gp-card\">" + paid.map(rvRowHtml).join("") + "</div>";
-      h += '<div class="gp-foot">큰 금액 = 오늘까지의 잔고(문자에 붙는 거래내역서 금액) · 전월말 = 지난달 말까지 밀린 금액 · <span class="rv-warn">' + V_WARN_ICON + "</span> = 블랙리스트</div>";
+      h += '<div class="gp-foot">큰 금액 = 오늘까지의 잔고(문자에 붙는 거래내역서 금액) · 전월말 = 지난달 말까지 밀린 금액 · <span class="rv-warn">' + V_WARN_ICON + '</span> = 블랙리스트 · <span class="rv-mark">월결제</span> = 지난달 합계만 받을 금액</div>';
       h += '<div class="gp-foot">입금 카드·수금전표가 생기면 저절로 입금 완료로 내려가요 · 30초마다 새로 확인</div>';
     }
     const keepY = rvSheet.scrollTop;
@@ -8836,7 +9011,7 @@
   }
   function rvBarRender() {
     const sel = rvSelected();
-    const any = rvRows().some((r) => r.state !== "paid");
+    const any = rvRows().some((r) => r.state !== "paid" && !r.kakao);   // 카톡 거래처만 남으면 보내기 줄을 숨긴다
     rvBar.hidden = !rvData || !any;
     if (rvBar.hidden) return;
     const risky = sel.filter((r) => Number(r.paid) > 0 || r.card).length;
@@ -8850,10 +9025,10 @@
     rvRows().forEach((r) => {
       if (rvSeen.has(r.code)) return;
       rvSeen.add(r.code);
-      if (r.state === "unpaid" && !r.card && !(Number(r.paid) > 0) && !r.sms) rvSel.add(r.code);
+      if (r.state === "unpaid" && !r.kakao && !r.card && !(Number(r.paid) > 0) && !r.sms) rvSel.add(r.code);
     });
-    // 문자가 요청·예약·보냄이 된 줄이나 입금완료로 간 줄은 체크를 푼다
-    rvRows().forEach((r) => { if (r.state === "paid" || r.sms === "요청" || r.sms === "예약" || r.sms === "보냄") rvSel.delete(r.code); });
+    // 문자가 요청·예약·보냄이 된 줄이나 입금완료로 간 줄, 카톡 거래처는 체크를 푼다
+    rvRows().forEach((r) => { if (r.state === "paid" || r.kakao || r.sms === "요청" || r.sms === "예약" || r.sms === "보냄") rvSel.delete(r.code); });
   }
   function rvSchedule() {
     clearTimeout(rvTimer);
@@ -9188,7 +9363,8 @@
       var open = openLayers();
       if (!open.length) return;
       var sheets = open.filter(function (el) { return el.classList.contains("sms-sheet"); });
-      var top = sheets.length ? sheets[sheets.length - 1] : open[open.length - 1];   // 전체 화면이 확인 창보다 위(z-index 45 > 40)
+      var uc = document.getElementById("ui-confirm");
+      var top = uc && !uc.hidden ? uc : sheets.length ? sheets[sheets.length - 1] : open[open.length - 1];   // 공용 확인창은 전체 화면 위(z 50)라 먼저 닫는다   // 전체 화면이 확인 창보다 위(z-index 45 > 40)
       var id = top.id;
       if (id === "gp-sheet") {
         if (clickIfShown("gp-add-cancel")) return;                                        // 거래처 넣기 창

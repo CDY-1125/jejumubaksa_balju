@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261203-092552" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261203-220724" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -1970,6 +1970,8 @@
   #sms-sheet .c-kind.is-dep { color: var(--ok-ink); background: var(--ok-soft); }
   /* 예약 변경·취소 카드(2026-11-18) */
   #sms-sheet .v-resv-date { font-size: 12px; font-weight: 700; color: var(--c-ink-soft, #6b7684); }
+  #sms-sheet .v-resv-move { font-size: 14px; color: #c0392b; }
+  #sms-sheet .v-resv-move b { font-size: 15px; }
   #sms-sheet .v-resv-items { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
   #sms-sheet .v-resv-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 12px; background: #f2f4f6; font-size: 15px; }
   #sms-sheet .v-resv-item b { font-size: 16px; }
@@ -4104,7 +4106,7 @@
           sub = '<span class="sub-line"><span class="sub-product">선입금 안내 답장</span></span>';
         } else if (kind === "resv") {   // 예약 전표 변경·취소(2026-11-18): D열 JSON {action, items}
           let rv = {}; try { rv = JSON.parse(o.product_name || "{}"); } catch (err) { rv = {}; }
-          const rvText = rv.action === "cancel" ? "예약 취소" : "예약 변경 · " + (rv.items || []).map((it) => String(it.product_name || "").replace(/<[^>]*>/g, "").replace("제주절임무", "절임무") + " " + it.quantity).join(", ");
+          const rvText = rv.action === "cancel" ? "예약 취소" : (rv.action === "move" ? "날짜 옮기기 " + String(rv.from_date || "").slice(5).replace("-", "/") + "→ · " : "예약 변경 · ") + (rv.items || []).map((it) => String(it.product_name || "").replace(/<[^>]*>/g, "").replace("제주절임무", "절임무") + " " + it.quantity).join(", ");
           sub = '<span class="sub-line"><span class="sub-product">' + escapeHtml(rvText) + "</span></span>" + (o.voucher_date ? '<span class="sub-line"><span class="sub-qty">출고 ' + escapeHtml(o.voucher_date.slice(5).replace("-", "/")) + "</span></span>" : "");
         } else if (kind === "direct") {   // 밝은내일 직출고(2026-12-03): D열 JSON {ship_date, items}
           let dv = {}; try { dv = JSON.parse(o.product_name || "{}"); } catch (err) { dv = {}; }
@@ -6462,6 +6464,7 @@
   function vResvCardHtml(o) {
     const r = vResvOf(o);
     const cancel = r.action === "cancel";
+    const move = r.action === "move";   // 날짜 옮기기(2026-12-03): from_date 전표 중 이 품목만 지우고 ship_date로 입력
     const skip = (x) => /^\[(예약변경|주의|중복주의)\]/.test(String(x));
     const others = (o.review || []).filter((x) => !skip(x));
     const head = (o.review || []).find((x) => String(x).indexOf("[예약변경]") === 0) || "";
@@ -6476,18 +6479,19 @@
       : '<div class="v-resv-items">' + (r.items || []).map((it) =>
           '<div class="v-resv-item"><span>' + escapeHtml(vReplyName(it.product_name)) + "</span><b>×" + escapeHtml(String(it.quantity)) + "</b></div>").join("") + "</div>";
     return '<article class="sms-card is-resv" data-row="' + o.row + '">' +
-      '<div class="c-top"><span class="c-kinds"><span class="c-kind is-order">' + (cancel ? "예약 취소" : "예약 변경") + "</span></span>" +
+      '<div class="c-top"><span class="c-kinds"><span class="c-kind is-order">' + (move ? "날짜 옮기기" : cancel ? "예약 취소" : "예약 변경") + "</span></span>" +
         (smsFmtMsgTime(o.message_at) ? '<span class="v-time">' + escapeHtml(smsFmtMsgTime(o.message_at)) + "</span>" : "") + "</div>" +
       '<div class="v-custblock"><div class="v-head"><div class="v-cust"><span class="v-code" data-role="custcode"></span><span class="v-cust__name" data-role="custname"></span></div></div></div>' +
       srcBox +
-      '<div class="c-sec c-order"><div class="c-sec__head"><span class="c-sec__name">' + (cancel ? "취소할 전표" : "이렇게 바꿔요") + "</span>" +
-        '<span class="v-resv-date">출고 ' + escapeHtml(smsMdWd(r.ship_date)) + " · 도착 " + escapeHtml(smsMdWd(r.arrive_date)) + "</span></div>" +
+      '<div class="c-sec c-order"><div class="c-sec__head"><span class="c-sec__name">' + (move ? "이 전표를 옮겨요" : cancel ? "취소할 전표" : "이렇게 바꿔요") + "</span>" +
+        (move ? '<span class="v-resv-date v-resv-move">' + escapeHtml(smsMdWd(r.from_date)) + " → <b>" + escapeHtml(smsMdWd(r.ship_date)) + "</b> 출고</span></div>"
+          : '<span class="v-resv-date">출고 ' + escapeHtml(smsMdWd(r.ship_date)) + " · 도착 " + escapeHtml(smsMdWd(r.arrive_date)) + "</span></div>") +
         list +
         '<div class="v-resv-note">' + escapeHtml(head.replace(/^\[예약변경\]\s*/, "")) + "</div>" +
       "</div>" +
       '<div class="sms-actions">' +
         '<button type="button" class="sms-reject" data-act="reject">반려</button>' +
-        '<button type="button" class="sms-approve is-sale" data-act="approve"><b>승인</b><small>' + (cancel ? "전표를 지우고 답장" : "지우고 다시 입력 · 답장") + "</small></button>" +
+        '<button type="button" class="sms-approve is-sale" data-act="approve"><b>승인</b><small>' + (move ? "날짜 옮기고 답장" : cancel ? "전표를 지우고 답장" : "지우고 다시 입력 · 답장") + "</small></button>" +
       "</div>" +
     "</article>";
   }
@@ -6501,7 +6505,7 @@
     const r = vResvOf(o);
     const row = o.row;
     const body = { action: "approve_resv", row: row, dedupe_key: o.dedupe_key, customer_no: smsCode(o.customer_no),
-      resv: { action: r.action, ship_date: r.ship_date, items: r.items || [], reply: r.reply || "" } };
+      resv: { action: r.action, ship_date: r.ship_date, from_date: r.from_date || "", items: r.items || [], reply: r.reply || "" } };
     const html = btn.innerHTML;
     card.dataset.busy = "1";
     btn.disabled = true;
@@ -6510,7 +6514,8 @@
       const res = await smsPost(body);
       if (res.ok) {
         haptic([0, 18, 60, 18]);
-        showToast("승인됨 · " + smsMdWd(r.ship_date) + " 출고분 전표를 " + (r.action === "cancel" ? "지워요" : "바꿔요") + " (상도인 처리 대기 중)");
+        showToast(r.action === "move" ? "승인됨 · " + smsMdWd(r.from_date) + " → " + smsMdWd(r.ship_date) + "로 옮겨요 (상도인 처리 대기 중)"
+          : "승인됨 · " + smsMdWd(r.ship_date) + " 출고분 전표를 " + (r.action === "cancel" ? "지워요" : "바꿔요") + " (상도인 처리 대기 중)");
         smsDone(row);
         boostRecent();
         return;

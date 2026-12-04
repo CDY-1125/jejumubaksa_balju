@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261203-220724" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261204-203818" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2657,11 +2657,20 @@
   .close-row i { flex: none; width: 36px; text-align: right; font-style: normal; color: var(--ink-soft); font-weight: 600; }
   .close-row b { flex: none; width: 92px; text-align: right; font-weight: 700; color: var(--ink); }
   .close-jeju { display: flex; gap: 8px; margin-top: 4px; }
-  .close-jeju div { flex: 1; min-width: 0; border-radius: 12px; background: var(--surface-2); padding: 10px 12px; }
-  .close-jeju em { display: block; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+  .close-jeju div, .close-jeju__btn { flex: 1; min-width: 0; border-radius: 12px; background: var(--surface-2); padding: 10px 12px; }
+  .close-jeju__btn { display: block; border: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .close-jeju__btn:active { filter: brightness(0.94); }
+  .close-jeju em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+  .close-jeju__ic { flex: none; color: var(--statement); }
   .close-jeju b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .close-jeju b small { font-size: 13px; font-weight: 700; margin-left: 2px; color: var(--ink-soft); }
   .close-foot { margin-top: 8px; font-size: 12.5px; color: var(--ink-faint); text-align: right; }
+  /* 발주 예측(2026-12-04): 품목 | 재고 | 발주일. 때 된 품목은 빨강, [확인함] 누른 품목은 회색 '확인' */
+  .close-row.ro b { width: 112px; font-weight: 700; }
+  .close-row.ro small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-faint); white-space: nowrap; }
+  .close-row.ro.is-due span, .close-row.ro.is-due b { color: var(--danger); }
+  .close-row.ro.is-ack b { color: var(--ink-faint); }
+  .close-side-due { color: var(--danger); font-weight: 800; }
   .mh-read { position: relative; min-height: 36px; padding: 0 12px; border-radius: 18px; background: var(--surface); color: var(--ink-soft); font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(25,31,40,0.06); }
   .mh-read::after { content: ""; position: absolute; inset: -4px 0; }   /* 보이는 크기는 작게, 손가락이 닿는 높이는 44px */
   .mh-read svg { color: var(--ink-faint); }
@@ -4391,10 +4400,20 @@
     if (!btn) return;
     let list = [];
     try { list = JSON.parse(btn.dataset.jc || "[]"); } catch (err) { list = []; }
-    const d = btn.dataset.jcDate || "";
     const isStock = btn.dataset.jcKind === "stock";   // 인천 마감 뒤 재고내역서(2026-11-23)
-    document.getElementById("jc-title").textContent = isStock ? "재고내역서" : "절임무 수량";
-    document.getElementById("jc-sub").textContent = (d ? d.slice(5).replace("-", "/") + " " : "") + (isStock ? "인천 마감 뒤 남은 재고 (최가네김치)" : "사업장별 제품별 보고서");
+    jcShow(list, btn.dataset.jcDate || "", isStock ? "재고내역서" : "절임무 수량", isStock ? "인천 마감 뒤 남은 재고 (최가네김치)" : "사업장별 제품별 보고서");
+  });
+  // 홈 '마감 매출' 카드의 제주무박사·최가네식품 칸(2026-12-04): 그 사업장 보고서 한 장만 같은 창에 띄운다.
+  document.getElementById("close-more").addEventListener("click", (e) => {   // closeMore 상수는 아래에서 선언돼 여기선 id로 찾는다
+    const btn = e.target.closest("[data-jimg]");
+    if (!btn) return;
+    let list = [];
+    try { list = JSON.parse(btn.dataset.jimg || "[]"); } catch (err) { list = []; }
+    jcShow(list, btn.dataset.jimgDate || "", (list[0] && list[0].name ? list[0].name + " " : "") + "절임무 수량", "제주 마감 제품별 보고서");
+  });
+  function jcShow(list, d, title, subText) {
+    document.getElementById("jc-title").textContent = title;
+    document.getElementById("jc-sub").textContent = (d ? d.slice(5, 10).replace("-", "/") + " " : "") + subText;
     document.getElementById("jc-body").innerHTML = list.length
       ? list.map((it) => {
           const id = encodeURIComponent(String(it.id || ""));
@@ -4405,7 +4424,7 @@
         }).join("")
       : '<div class="jc-site__hint">이미지 정보가 없습니다.</div>';
     jcDetail.hidden = false;
-  });
+  }
 
   // 실패 항목의 "다시시도" 버튼. 목록은 매 주기 다시 그려지므로 개별 버튼이 아니라
   // logList에 위임(delegation)으로 한 번만 건다.
@@ -5324,11 +5343,40 @@
     }
     if (j && j.day) {   // 제주 마감 절임무 출고량: 못 읽은 사업장은 '–'
       const sites = j.sites || {};
-      const tile = (name) => "<div><em>" + name + "</em><b>" + (sites[name] === null || sites[name] === undefined ? "–" : closeNum(sites[name]) + "<small>박스</small>") + "</b></div>";
+      // 2026-12-04 사장님: 사업장 칸을 누르면 그 사업장 제품별 보고서 그림이 열린다(예전 '최근 처리 현황'의 '절임무 수량' 버튼 대신).
+      // 그림 정보는 서버 close.jejuImg = {day, images:[{name, id}]} — 같은 마감 날짜일 때만 단추로 만든다.
+      const ji = closeData.jejuImg;
+      const imgs = ji && String(ji.day || "") === String(j.day).slice(0, 10) && Array.isArray(ji.images) ? ji.images : [];
+      const tile = (name) => {
+        const im = imgs.find((x) => x && x.name === name && x.id);
+        const val = "<em>" + name + (im ? '<svg class="close-jeju__ic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>' : "") +
+          "</em><b>" + (sites[name] === null || sites[name] === undefined ? "–" : closeNum(sites[name]) + "<small>박스</small>") + "</b>";
+        return im
+          ? '<button type="button" class="close-jeju__btn" data-jimg="' + escapeHtml(JSON.stringify([im])) + '" data-jimg-date="' + escapeHtml(String(j.day)) + '" aria-label="' + name + ' 보고서 보기">' + val + "</button>"
+          : "<div>" + val + "</div>";
+      };
       h += '<div class="close-sec">제주 절임무 출고<span>' + escapeHtml(closeMd(j.day) + (j.at ? " " + j.at : "")) + " 제주 마감</span></div>" +
         '<div class="close-jeju">' + tile("제주무박사") + tile("최가네식품") + "</div>" +
         (Number(j.total) > 0 ? '<div class="close-foot">세 사업장 합계 ' + closeNum(j.total) + "박스</div>" : "");
     }
+    const r = closeData && closeData.reorder;   // 발주 시점 예측(2026-12-04, PC src/reorder_alert.py — 인천 마감 때마다 새로)
+    let dueN = 0;
+    if (r && Array.isArray(r.items) && r.items.length) {
+      h += '<div class="close-sec">발주 예측<span>' + escapeHtml("출고 " + String(r.window || "") + " 평균") + "</span></div>" + r.items.map((it) => {
+        const due = !!it.due && !it.ack;
+        if (due) dueN++;
+        const cls = "close-row ro" + (due ? " is-due" : it.ack && it.due ? " is-ack" : "");
+        let right, sub;
+        if (!it.o) { right = "출고 없음"; sub = ""; }
+        else {
+          right = due ? "발주할 때" : it.ack && it.due ? "확인함" : closeMd(it.o) + " 발주";
+          sub = closeMd(it.e) + " 소진";
+        }
+        return '<div class="' + cls + '"><span>' + escapeHtml(String(it.n || "")) + "</span><i>" + closeNum(it.s) + "</i><b>" + escapeHtml(right) +
+          (sub ? "<small>" + escapeHtml(sub) + "</small>" : "") + "</b></div>";
+      }).join("") + '<div class="close-foot">' + escapeHtml(closeMd(r.day)) + " (현)재고 기준 · 출고가능일로 계산</div>";
+    }
+    if (dueN) document.getElementById("close-side").innerHTML += '<br><span class="close-side-due">발주 ' + dueN + "개</span>";
     closeMore.innerHTML = h;
     closeCard.classList.toggle("is-plain", !h);   // 펼칠 내용이 없으면 화살표를 숨긴다
     if (!h) { closeMore.hidden = true; closeCard.classList.remove("is-open"); closeBtn.setAttribute("aria-expanded", "false"); }
@@ -5780,6 +5828,7 @@
   // 거래처별 단가 예외(원): 그 거래처만 기본 단가와 다른 품목. RPA의 config/customer_prices.yaml 과 같은 값 — 바꿀 땐 둘 다(+ 이 파일 다시 올리기).
   const CUSTOMER_PRICES = {
     "11542": { "백김치": 25000 },   // 잔디식당 — 도서산간 택배 추가 비용 포함(사장님 2026-11-11)
+    "13755": { "백김치": 24000 },   // 함덕족발스러운 — 도서산간지역(사장님 2026-12-04)
   };
   function smsUnitPrice(code, product) {
     const o = CUSTOMER_PRICES[smsCode(code)];

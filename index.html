@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261204-203818" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261204-222635" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2665,12 +2665,33 @@
   .close-jeju b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .close-jeju b small { font-size: 13px; font-weight: 700; margin-left: 2px; color: var(--ink-soft); }
   .close-foot { margin-top: 8px; font-size: 12.5px; color: var(--ink-faint); text-align: right; }
-  /* 발주 예측(2026-12-04): 품목 | 재고 | 발주일. 때 된 품목은 빨강, [확인함] 누른 품목은 회색 '확인' */
-  .close-row.ro b { width: 112px; font-weight: 700; }
-  .close-row.ro small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-faint); white-space: nowrap; }
-  .close-row.ro.is-due span, .close-row.ro.is-due b { color: var(--danger); }
-  .close-row.ro.is-ack b { color: var(--ink-faint); }
-  .close-side-due { color: var(--danger); font-weight: 800; }
+  /* 발주 알리미 카드(2026-12-04 2차): 마감 매출 카드처럼 접힌 작은 카드 → 누르면 품목. 발주필요는 빨강, 발주완료는 초록(+출항·도착일시) */
+  .reorder-card.is-due { box-shadow: var(--shadow-card), inset 0 0 0 1.5px var(--danger); }
+  .reorder-card .close-card__l b.is-due { color: var(--danger); }
+  .ro-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none; margin: 0; font: inherit; color: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+  button.ro-row { cursor: pointer; }
+  button.ro-row:active { filter: brightness(0.94); }
+  .ro-row__l { flex: 1; min-width: 0; }
+  .ro-row__l b { display: block; font-size: 14.5px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ro-row__l small, .ro-row__r small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ro-row__r { flex: none; text-align: right; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .ro-row.is-due .ro-row__r { color: var(--danger); }
+  .ro-row.is-done .ro-row__r { color: var(--ok, #03B26C); }
+  .ro-row.is-done .ro-row__r small.is-empty { color: var(--sale); }
+  .ro-done-btn { display: block; width: 100%; margin-top: 10px; border: 0; border-radius: 12px; padding: 13px; background: var(--danger); color: #FFFFFF; font-family: var(--font-sans); font-size: 15px; font-weight: 800; cursor: pointer; }
+  .ro-done-btn:active { opacity: 0.85; }
+  /* 발주 완료 처리 창 */
+  .modal-card.ro-modal { text-align: left; max-width: 360px; max-height: 88vh; overflow-y: auto; }
+  .ro-pick { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .ro-pick input { width: 20px; height: 20px; accent-color: var(--danger); flex: none; }
+  .ro-pick small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ink-faint); }
+  .ro-when { margin-top: 14px; font-size: 14px; font-weight: 800; color: var(--ink); }
+  .ro-when-in { display: flex; gap: 8px; margin-top: 6px; }
+  .ro-when-in input { flex: 1; min-width: 0; font-family: var(--font-sans); font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+  .ro-hint { margin: 6px 0 14px; font-size: 12.5px; color: var(--ink-faint); line-height: 1.5; }
+  .ro-undo { display: block; width: 100%; margin-top: 10px; border: 0; background: none; padding: 8px; font-family: var(--font-sans); font-size: 13.5px; font-weight: 700; color: var(--danger); cursor: pointer; }
+  .ro-undo[hidden], .ro-err[hidden] { display: none; }
+  .ro-err { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--danger); }
   .mh-read { position: relative; min-height: 36px; padding: 0 12px; border-radius: 18px; background: var(--surface); color: var(--ink-soft); font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(25,31,40,0.06); }
   .mh-read::after { content: ""; position: absolute; inset: -4px 0; }   /* 보이는 크기는 작게, 손가락이 닿는 높이는 44px */
   .mh-read svg { color: var(--ink-faint); }
@@ -2753,6 +2774,15 @@
       <svg class="close-card__chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="close-more" id="close-more" hidden></div>
+  </section>
+
+  <section class="close-card reorder-card" id="reorder-card" hidden aria-label="발주 알리미">
+    <button class="close-card__btn" id="reorder-btn" type="button" aria-expanded="false" aria-controls="reorder-list">
+      <span class="close-card__l"><em id="reorder-title"></em><b id="reorder-sum"></b></span>
+      <span class="close-card__r" id="reorder-side"></span>
+      <svg class="close-card__chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="close-more" id="reorder-list" hidden></div>
   </section>
 
   <section class="card order-card">
@@ -3227,6 +3257,24 @@
     <div class="modal-title" id="sale-reminder-title">💡 매출전표 확인</div>
     <div class="modal-body" id="sale-reminder-body"></div>
     <button class="modal-ok" id="sale-reminder-ok" type="button">확인</button>
+  </div>
+</div>
+
+<!-- 발주 알리미 '발주 완료 처리'(2026-12-04): 품목 고르기 + 출항(도착)일시(비워도 됨) / 완료한 품목은 일시 고치기·완료 취소 -->
+<div class="modal-overlay" id="ro-modal" hidden>
+  <div class="modal-card ro-modal" role="dialog" aria-modal="true" aria-labelledby="ro-modal-title">
+    <div class="modal-title" id="ro-modal-title">발주 완료 처리</div>
+    <div class="ro-hint" id="ro-modal-sub" style="margin:0 0 6px"></div>
+    <div id="ro-picks"></div>
+    <div class="ro-when" id="ro-when-label">출항일시</div>
+    <div class="ro-when-in"><input type="date" id="ro-date" aria-label="날짜"><input type="time" id="ro-time" aria-label="시각"></div>
+    <div class="ro-hint" id="ro-when-hint">비워 둬도 됩니다. 배가 잡히면 그 품목을 눌러 넣으세요.</div>
+    <div class="ro-err" id="ro-err" hidden></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="ro-cancel" type="button">닫기</button>
+      <button class="modal-ok" id="ro-ok" type="button">발주 완료</button>
+    </div>
+    <button class="ro-undo" id="ro-undo" type="button" hidden>발주 완료 취소</button>
   </div>
 </div>
 
@@ -5359,34 +5407,177 @@
         '<div class="close-jeju">' + tile("제주무박사") + tile("최가네식품") + "</div>" +
         (Number(j.total) > 0 ? '<div class="close-foot">세 사업장 합계 ' + closeNum(j.total) + "박스</div>" : "");
     }
-    const r = closeData && closeData.reorder;   // 발주 시점 예측(2026-12-04, PC src/reorder_alert.py — 인천 마감 때마다 새로)
-    let dueN = 0;
-    if (r && Array.isArray(r.items) && r.items.length) {
-      h += '<div class="close-sec">발주 예측<span>' + escapeHtml("출고 " + String(r.window || "") + " 평균") + "</span></div>" + r.items.map((it) => {
-        const due = !!it.due && !it.ack;
-        if (due) dueN++;
-        const cls = "close-row ro" + (due ? " is-due" : it.ack && it.due ? " is-ack" : "");
-        let right, sub;
-        if (!it.o) { right = "출고 없음"; sub = ""; }
-        else {
-          right = due ? "발주할 때" : it.ack && it.due ? "확인함" : closeMd(it.o) + " 발주";
-          sub = closeMd(it.e) + " 소진";
-        }
-        return '<div class="' + cls + '"><span>' + escapeHtml(String(it.n || "")) + "</span><i>" + closeNum(it.s) + "</i><b>" + escapeHtml(right) +
-          (sub ? "<small>" + escapeHtml(sub) + "</small>" : "") + "</b></div>";
-      }).join("") + '<div class="close-foot">' + escapeHtml(closeMd(r.day)) + " (현)재고 기준 · 출고가능일로 계산</div>";
-    }
-    if (dueN) document.getElementById("close-side").innerHTML += '<br><span class="close-side-due">발주 ' + dueN + "개</span>";
     closeMore.innerHTML = h;
     closeCard.classList.toggle("is-plain", !h);   // 펼칠 내용이 없으면 화살표를 숨긴다
     if (!h) { closeMore.hidden = true; closeCard.classList.remove("is-open"); closeBtn.setAttribute("aria-expanded", "false"); }
   }
+  // 발주 알리미(2026-12-04, 2차): close.reorder = {day, window, items:[{n 품목, s 재고, d 하루평균, l 남은 출고일, e 소진일, o 발주일, due, ack, lead, m, id 회차번호}],
+  //   orders: {회차번호: {n, at, ship}}}  ← 폰 '발주 완료'(서버 reorder_order). PC src/reorder_alert.py가 인천 마감 때마다 표를 새로 보낸다.
+  // 마감 매출 카드처럼 접혀 있고 누르면 품목. 발주필요(빨강) → [발주 완료 처리] → 발주완료(초록, 출항·도착일시는 나중에 넣어도 됨).
+  // 입고로 회차가 끝나면 PC가 번호를 비우고 서버가 완료 기록도 지운다.
+  const reorderCard = document.getElementById("reorder-card");
+  const reorderBtn = document.getElementById("reorder-btn");
+  const reorderList = document.getElementById("reorder-list");
+  function roIsJeju(name) { return String(name || "").indexOf("제주절임무") === 0; }   // 제주절임무는 트럭 → '도착일시'(사장님 12-04)
+  function roWhenWord(name) { return roIsJeju(name) ? "도착" : "출항"; }
+  function roShipText(ship) {   // "2026-12-12 09:00" → "12/12(토) 09:00"
+    const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: ([0-9]{2}:[0-9]{2}))?/.exec(String(ship || ""));
+    return m ? closeMd(m[1]) + (m[2] ? " " + m[2] : "") : "";
+  }
+  function roOrders() { const r = closeData && closeData.reorder; return (r && r.orders && typeof r.orders === "object") ? r.orders : {}; }
+  function roState(it) {   // "done" | "due" | "wait" | "none"
+    const o = it.id && roOrders()[it.id];
+    if (o && it.due) return "done";
+    if (it.due) return "due";
+    return it.o ? "wait" : "none";
+  }
+  function reorderRender() {
+    const r = closeData && closeData.reorder;
+    if (!r || !Array.isArray(r.items) || !r.items.length) { reorderCard.hidden = true; return; }
+    const orders = roOrders();
+    let dueN = 0, doneN = 0, nextO = "";
+    const rows = r.items.map((it, i) => {
+      const st = roState(it);
+      const name = escapeHtml(String(it.n || ""));
+      let sub = "재고 " + closeNum(it.s) + (it.e ? " · " + closeMd(it.e) + " 소진" : "");
+      let right;
+      if (st === "due") { dueN++; right = "발주필요"; }
+      else if (st === "done") {
+        doneN++;
+        const sh = roShipText(orders[it.id].ship);
+        right = "발주완료" + (sh ? "<small>" + escapeHtml(sh) + " " + roWhenWord(it.n) + "</small>" : '<small class="is-empty">' + roWhenWord(it.n) + "일시 넣기</small>");
+      } else if (st === "wait") { right = escapeHtml(closeMd(it.o)) + " 발주"; if (!nextO || it.o < nextO) nextO = it.o; }
+      else { right = "출고 없음"; sub = "재고 " + closeNum(it.s); }
+      const inner = '<span class="ro-row__l"><b>' + name + "</b><small>" + escapeHtml(sub) + '</small></span><span class="ro-row__r">' + right + "</span>";
+      return (st === "due" || st === "done")
+        ? '<button type="button" class="ro-row is-' + st + '" data-ro="' + i + '">' + inner + "</button>"
+        : '<div class="ro-row">' + inner + "</div>";
+    }).join("");
+    document.getElementById("reorder-title").textContent = "발주 알리미 · " + closeMd(r.day) + " 재고";
+    const sum = document.getElementById("reorder-sum");
+    sum.textContent = dueN ? "발주필요 " + dueN + "개" : doneN ? "발주완료 " + doneN + "개" : "모두 여유";
+    sum.classList.toggle("is-due", dueN > 0);
+    reorderCard.classList.toggle("is-due", dueN > 0);
+    document.getElementById("reorder-side").innerHTML = nextO ? "다음 발주<br>" + escapeHtml(closeMd(nextO)) : "";
+    reorderList.innerHTML = rows +
+      (dueN ? '<button type="button" class="ro-done-btn" id="ro-done-open">발주 완료 처리</button>' : "") +
+      '<div class="close-foot">' + escapeHtml(closeMd(r.day)) + " (현)재고 · 출고 " + escapeHtml(String(r.window || "")) + " 평균</div>";
+    reorderCard.hidden = false;
+  }
+  reorderBtn.addEventListener("click", () => {
+    const open = reorderList.hidden;
+    reorderList.hidden = !open;
+    reorderCard.classList.toggle("is-open", open);
+    reorderBtn.setAttribute("aria-expanded", String(open));
+  });
+  // ── 발주 완료 처리 창
+  const roModal = document.getElementById("ro-modal");
+  const roDate = document.getElementById("ro-date"), roTime = document.getElementById("ro-time");
+  const roErr = document.getElementById("ro-err");
+  let roMode = "", roEditIt = null, roBusy = false;
+  function roPicked() {
+    const r = closeData && closeData.reorder;
+    return Array.prototype.slice.call(roModal.querySelectorAll("#ro-picks input:checked")).map((el) => r.items[Number(el.value)]).filter(Boolean);
+  }
+  function roLabel() {   // 고른 품목이 전부 제주절임무면 '도착일시', 섞이면 둘 다
+    const its = roMode === "edit" ? [roEditIt] : roPicked();
+    const j = its.filter((it) => roIsJeju(it.n)).length;
+    document.getElementById("ro-when-label").textContent = !its.length || j === 0 ? "출항일시" : j === its.length ? "도착일시" : "출항·도착일시";
+  }
+  function roOpenDone(only) {   // only = 행을 눌러 열면 그 품목만 체크
+    const r = closeData && closeData.reorder;
+    if (!r) return;
+    roMode = "done"; roEditIt = null;
+    const list = r.items.map((it, i) => ({ it, i })).filter((x) => roState(x.it) === "due" && x.it.id);
+    if (!list.length) { showToast("다음 인천 마감 뒤부터 완료 처리할 수 있습니다"); return; }   // 회차 번호가 없는 옛 표(12-04 이전 PC)
+    document.getElementById("ro-modal-title").textContent = "발주 완료 처리";
+    document.getElementById("ro-modal-sub").textContent = "공장에 발주한 품목을 고르세요";
+    document.getElementById("ro-picks").innerHTML = list.map((x) =>
+      '<label class="ro-pick"><input type="checkbox" value="' + x.i + '"' + (only === undefined || only === x.i ? " checked" : "") + ">" +
+      escapeHtml(String(x.it.n || "")) + "<small>" + escapeHtml(x.it.e ? closeMd(x.it.e) + " 소진" : "") + "</small></label>").join("");
+    roDate.value = ""; roTime.value = "";
+    document.getElementById("ro-when-hint").textContent = "비워 둬도 됩니다. 배가 잡히면 그 품목을 눌러 넣으세요.";
+    document.getElementById("ro-ok").textContent = "발주 완료";
+    document.getElementById("ro-undo").hidden = true;
+    roErr.hidden = true;
+    roLabel();
+    roModal.hidden = false;
+  }
+  function roOpenEdit(it) {
+    const o = roOrders()[it.id] || {};
+    roMode = "edit"; roEditIt = it;
+    document.getElementById("ro-modal-title").textContent = String(it.n || "") + " 발주완료";
+    const at = /^([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(String(o.at || ""));
+    document.getElementById("ro-modal-sub").textContent = at ? closeMd(at[1]) + " 발주 완료 처리함" : "";
+    document.getElementById("ro-picks").innerHTML = "";
+    const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: ([0-9]{2}:[0-9]{2}))?/.exec(String(o.ship || ""));
+    roDate.value = m ? m[1] : ""; roTime.value = m && m[2] ? m[2] : "";
+    document.getElementById("ro-when-hint").textContent = "날짜를 지우고 저장하면 " + roWhenWord(it.n) + "일시가 비워집니다.";
+    document.getElementById("ro-ok").textContent = "저장";
+    document.getElementById("ro-undo").hidden = false;
+    roErr.hidden = true;
+    roLabel();
+    roModal.hidden = false;
+  }
+  function roShipValue() { return roDate.value ? roDate.value + (roTime.value ? " " + roTime.value : "") : ""; }
+  async function roSend(body, okMsg) {
+    if (roBusy) return;
+    roBusy = true;
+    const ok = document.getElementById("ro-ok");
+    ok.disabled = true;
+    try {
+      const res = await smsPost(Object.assign({ action: "reorder_order" }, body));
+      if (!res || !res.ok) throw new Error((res && res.error) || "실패");
+      closeData.reorder.orders = res.orders || {};
+      closeSig = JSON.stringify(closeData);
+      try { localStorage.setItem("close_card", closeSig); } catch (_) {}
+      roModal.hidden = true;
+      reorderRender();
+      showToast(okMsg);
+    } catch (err) {
+      roErr.textContent = "저장하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.";
+      roErr.hidden = false;
+    } finally {
+      roBusy = false;
+      ok.disabled = false;
+    }
+  }
+  reorderList.addEventListener("click", (e) => {
+    const r = closeData && closeData.reorder;
+    if (!r) return;
+    if (e.target.closest("#ro-done-open")) { roOpenDone(); return; }
+    const row = e.target.closest("[data-ro]");
+    if (!row) return;
+    const i = Number(row.getAttribute("data-ro")), it = r.items[i];
+    if (!it) return;
+    if (roState(it) === "done") roOpenEdit(it); else roOpenDone(i);
+  });
+  document.getElementById("ro-picks").addEventListener("change", () => { roErr.hidden = true; roLabel(); });
+  roDate.addEventListener("input", () => { roErr.hidden = true; });
+  roTime.addEventListener("input", () => { roErr.hidden = true; if (roTime.value && !roDate.value) { roErr.textContent = "날짜도 넣어 주세요."; roErr.hidden = false; } });
+  document.getElementById("ro-cancel").addEventListener("click", () => { roModal.hidden = true; });
+  document.getElementById("ro-ok").addEventListener("click", () => {
+    if (roTime.value && !roDate.value) { roErr.textContent = "날짜도 넣어 주세요."; roErr.hidden = false; return; }
+    if (roMode === "edit") {
+      roSend({ op: "ship", id: roEditIt.id, ship: roShipValue() }, roShipValue() ? roWhenWord(roEditIt.n) + "일시 저장" : roWhenWord(roEditIt.n) + "일시 비움");
+      return;
+    }
+    const its = roPicked();
+    if (!its.length) { roErr.textContent = "발주한 품목을 하나 이상 골라 주세요."; roErr.hidden = false; return; }
+    roSend({ op: "done", ids: its.map((it) => it.id), names: its.map((it) => it.n), ship: roShipValue() }, "발주 완료 " + its.length + "개");
+  });
+  document.getElementById("ro-undo").addEventListener("click", async () => {
+    if (!roEditIt) return;
+    if (!(await uiConfirm(String(roEditIt.n || "") + " 발주 완료를 취소할까요?\n다음 인천 마감부터 다시 알림이 옵니다."))) return;
+    roSend({ op: "undo", id: roEditIt.id }, "발주 완료 취소");
+  });
   function closeApply(c) {
     const sig = JSON.stringify(c || null);
     if (sig === closeSig) return;
     closeSig = sig; closeData = c || null;
     try { localStorage.setItem("close_card", sig); } catch (_) {}
     closeRender();
+    reorderRender();
   }
   closeBtn.addEventListener("click", () => {
     if (!closeMore.innerHTML) return;
@@ -5395,7 +5586,7 @@
     closeCard.classList.toggle("is-open", open);
     closeBtn.setAttribute("aria-expanded", String(open));
   });
-  try { const c0 = JSON.parse(localStorage.getItem("close_card") || "null"); if (c0) { closeSig = JSON.stringify(c0); closeData = c0; closeRender(); } } catch (_) {}
+  try { const c0 = JSON.parse(localStorage.getItem("close_card") || "null"); if (c0) { closeSig = JSON.stringify(c0); closeData = c0; closeRender(); reorderRender(); } } catch (_) {}
 
   // ── 지금 읽기(2026-11-30 사장님 요청) ─────────────────────────────────
   // 버튼 → request_readnow → PC 폴링이 관찰기에 신호를 넘긴다(5초 안팎). 관찰기는 PC 사용 중이어도·20초 모아 읽기 없이

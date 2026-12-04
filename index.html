@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261204-222635" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261205-004221" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2674,10 +2674,13 @@
   .ro-row__l { flex: 1; min-width: 0; }
   .ro-row__l b { display: block; font-size: 14.5px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ro-row__l small, .ro-row__r small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ro-row__r { flex: none; text-align: right; font-size: 13.5px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-  .ro-row.is-due .ro-row__r { color: var(--danger); }
-  .ro-row.is-done .ro-row__r { color: var(--ok, #03B26C); }
-  .ro-row.is-done .ro-row__r small.is-empty { color: var(--sale); }
+  /* 오른쪽 = 소진일(차분한 진회색) + 그 밑 상태(작은 색 글씨) — 12-05 사장님: 빨강 큰 글씨는 너무 튐 */
+  .ro-row__r { flex: none; text-align: right; font-size: 14px; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .ro-row__r small { margin-top: 2px; }
+  .ro-row.is-due .ro-row__r small { font-weight: 600; color: var(--danger); }
+  .ro-row.is-done .ro-row__r small { font-weight: 600; color: var(--ok, #03B26C); }
+  .ro-row.is-done .ro-row__r small .is-empty { color: var(--sale); }
+  .ro-row.is-none .ro-row__r { font-size: 13.5px; font-weight: 700; color: var(--ink-faint); }
   .ro-done-btn { display: block; width: 100%; margin-top: 10px; border: 0; border-radius: 12px; padding: 13px; background: var(--danger); color: #FFFFFF; font-family: var(--font-sans); font-size: 15px; font-weight: 800; cursor: pointer; }
   .ro-done-btn:active { opacity: 0.85; }
   /* 발주 완료 처리 창 */
@@ -3266,8 +3269,8 @@
     <div class="modal-title" id="ro-modal-title">발주 완료 처리</div>
     <div class="ro-hint" id="ro-modal-sub" style="margin:0 0 6px"></div>
     <div id="ro-picks"></div>
-    <div class="ro-when" id="ro-when-label">출항일시</div>
-    <div class="ro-when-in"><input type="date" id="ro-date" aria-label="날짜"><input type="time" id="ro-time" aria-label="시각"></div>
+    <div class="ro-when" id="ro-when-label">출항일</div>
+    <div class="ro-when-in"><input type="date" id="ro-date" aria-label="날짜"></div>
     <div class="ro-hint" id="ro-when-hint">비워 둬도 됩니다. 배가 잡히면 그 품목을 눌러 넣으세요.</div>
     <div class="ro-err" id="ro-err" hidden></div>
     <div class="modal-actions">
@@ -5420,9 +5423,9 @@
   const reorderList = document.getElementById("reorder-list");
   function roIsJeju(name) { return String(name || "").indexOf("제주절임무") === 0; }   // 제주절임무는 트럭 → '도착일시'(사장님 12-04)
   function roWhenWord(name) { return roIsJeju(name) ? "도착" : "출항"; }
-  function roShipText(ship) {   // "2026-12-12 09:00" → "12/12(토) 09:00"
-    const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: ([0-9]{2}:[0-9]{2}))?/.exec(String(ship || ""));
-    return m ? closeMd(m[1]) + (m[2] ? " " + m[2] : "") : "";
+  function roShipText(ship) {   // "2026-12-12" → "12/12(토)" — 날짜만(사장님 12-05: 시간 필요 없음, 옛 기록의 시각도 안 보임)
+    const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(String(ship || ""));
+    return m ? closeMd(m[1]) : "";
   }
   function roOrders() { const r = closeData && closeData.reorder; return (r && r.orders && typeof r.orders === "object") ? r.orders : {}; }
   function roState(it) {   // "done" | "due" | "wait" | "none"
@@ -5439,19 +5442,21 @@
     const rows = r.items.map((it, i) => {
       const st = roState(it);
       const name = escapeHtml(String(it.n || ""));
-      let sub = "재고 " + closeNum(it.s) + (it.e ? " · " + closeMd(it.e) + " 소진" : "");
+      // 12-05 사장님: 품목명 밑엔 재고만, 오른쪽 크게 'M/D(요) 소진', 상태(발주필요·발주완료)는 그 밑 작게. 'M/D 발주' 글은 뺌
+      const sub = "재고 " + closeNum(it.s) + (Number(it.d) > 0 ? " · 하루 평균 " + Number(it.d).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) : "");   // 12-05: 6개월 하루 평균 출고
+      const empty = it.e ? escapeHtml(closeMd(it.e)) + " 소진" : "";
       let right;
-      if (st === "due") { dueN++; right = "발주필요"; }
+      if (st === "due") { dueN++; right = empty + "<small>발주필요</small>"; }
       else if (st === "done") {
         doneN++;
         const sh = roShipText(orders[it.id].ship);
-        right = "발주완료" + (sh ? "<small>" + escapeHtml(sh) + " " + roWhenWord(it.n) + "</small>" : '<small class="is-empty">' + roWhenWord(it.n) + "일시 넣기</small>");
-      } else if (st === "wait") { right = escapeHtml(closeMd(it.o)) + " 발주"; if (!nextO || it.o < nextO) nextO = it.o; }
-      else { right = "출고 없음"; sub = "재고 " + closeNum(it.s); }
+        right = empty + "<small>발주완료 · " + (sh ? escapeHtml(sh) + " " + roWhenWord(it.n) : '<span class="is-empty">' + roWhenWord(it.n) + "일 넣기</span>") + "</small>";
+      } else if (st === "wait") { right = empty; if (!nextO || it.o < nextO) nextO = it.o; }
+      else { right = "출고 없음"; }
       const inner = '<span class="ro-row__l"><b>' + name + "</b><small>" + escapeHtml(sub) + '</small></span><span class="ro-row__r">' + right + "</span>";
       return (st === "due" || st === "done")
         ? '<button type="button" class="ro-row is-' + st + '" data-ro="' + i + '">' + inner + "</button>"
-        : '<div class="ro-row">' + inner + "</div>";
+        : '<div class="ro-row is-' + st + '">' + inner + "</div>";
     }).join("");
     document.getElementById("reorder-title").textContent = "발주 알리미 · " + closeMd(r.day) + " 재고";
     const sum = document.getElementById("reorder-sum");
@@ -5472,17 +5477,17 @@
   });
   // ── 발주 완료 처리 창
   const roModal = document.getElementById("ro-modal");
-  const roDate = document.getElementById("ro-date"), roTime = document.getElementById("ro-time");
+  const roDate = document.getElementById("ro-date");
   const roErr = document.getElementById("ro-err");
   let roMode = "", roEditIt = null, roBusy = false;
   function roPicked() {
     const r = closeData && closeData.reorder;
     return Array.prototype.slice.call(roModal.querySelectorAll("#ro-picks input:checked")).map((el) => r.items[Number(el.value)]).filter(Boolean);
   }
-  function roLabel() {   // 고른 품목이 전부 제주절임무면 '도착일시', 섞이면 둘 다
+  function roLabel() {   // 고른 품목이 전부 제주절임무면 '도착일', 섞이면 둘 다
     const its = roMode === "edit" ? [roEditIt] : roPicked();
     const j = its.filter((it) => roIsJeju(it.n)).length;
-    document.getElementById("ro-when-label").textContent = !its.length || j === 0 ? "출항일시" : j === its.length ? "도착일시" : "출항·도착일시";
+    document.getElementById("ro-when-label").textContent = !its.length || j === 0 ? "출항일" : j === its.length ? "도착일" : "출항·도착일";
   }
   function roOpenDone(only) {   // only = 행을 눌러 열면 그 품목만 체크
     const r = closeData && closeData.reorder;
@@ -5495,7 +5500,7 @@
     document.getElementById("ro-picks").innerHTML = list.map((x) =>
       '<label class="ro-pick"><input type="checkbox" value="' + x.i + '"' + (only === undefined || only === x.i ? " checked" : "") + ">" +
       escapeHtml(String(x.it.n || "")) + "<small>" + escapeHtml(x.it.e ? closeMd(x.it.e) + " 소진" : "") + "</small></label>").join("");
-    roDate.value = ""; roTime.value = "";
+    roDate.value = "";
     document.getElementById("ro-when-hint").textContent = "비워 둬도 됩니다. 배가 잡히면 그 품목을 눌러 넣으세요.";
     document.getElementById("ro-ok").textContent = "발주 완료";
     document.getElementById("ro-undo").hidden = true;
@@ -5510,16 +5515,16 @@
     const at = /^([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(String(o.at || ""));
     document.getElementById("ro-modal-sub").textContent = at ? closeMd(at[1]) + " 발주 완료 처리함" : "";
     document.getElementById("ro-picks").innerHTML = "";
-    const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: ([0-9]{2}:[0-9]{2}))?/.exec(String(o.ship || ""));
-    roDate.value = m ? m[1] : ""; roTime.value = m && m[2] ? m[2] : "";
-    document.getElementById("ro-when-hint").textContent = "날짜를 지우고 저장하면 " + roWhenWord(it.n) + "일시가 비워집니다.";
+    const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(String(o.ship || ""));
+    roDate.value = m ? m[1] : "";
+    document.getElementById("ro-when-hint").textContent = "날짜를 지우고 저장하면 " + roWhenWord(it.n) + "일이 비워집니다.";
     document.getElementById("ro-ok").textContent = "저장";
     document.getElementById("ro-undo").hidden = false;
     roErr.hidden = true;
     roLabel();
     roModal.hidden = false;
   }
-  function roShipValue() { return roDate.value ? roDate.value + (roTime.value ? " " + roTime.value : "") : ""; }
+  function roShipValue() { return roDate.value || ""; }
   async function roSend(body, okMsg) {
     if (roBusy) return;
     roBusy = true;
@@ -5554,12 +5559,10 @@
   });
   document.getElementById("ro-picks").addEventListener("change", () => { roErr.hidden = true; roLabel(); });
   roDate.addEventListener("input", () => { roErr.hidden = true; });
-  roTime.addEventListener("input", () => { roErr.hidden = true; if (roTime.value && !roDate.value) { roErr.textContent = "날짜도 넣어 주세요."; roErr.hidden = false; } });
   document.getElementById("ro-cancel").addEventListener("click", () => { roModal.hidden = true; });
   document.getElementById("ro-ok").addEventListener("click", () => {
-    if (roTime.value && !roDate.value) { roErr.textContent = "날짜도 넣어 주세요."; roErr.hidden = false; return; }
     if (roMode === "edit") {
-      roSend({ op: "ship", id: roEditIt.id, ship: roShipValue() }, roShipValue() ? roWhenWord(roEditIt.n) + "일시 저장" : roWhenWord(roEditIt.n) + "일시 비움");
+      roSend({ op: "ship", id: roEditIt.id, ship: roShipValue() }, roShipValue() ? roWhenWord(roEditIt.n) + "일 저장" : roWhenWord(roEditIt.n) + "일 비움");
       return;
     }
     const its = roPicked();

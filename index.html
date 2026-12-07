@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261205-032343" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261207-194836" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -7085,6 +7085,7 @@
       verdictEl.hidden = v.paid;
       const cdr = card.querySelector(".v-colldate");
       if (cdr) cdr.hidden = v.paid;   // 완납(매출+수금 한 전표)이면 수금일을 따로 바꿀 수 없다
+      vCollRefresh(card);
       verdictEl.innerHTML = v.paid ? "" : "<span>" + escapeHtml(v.text) + "</span>";   // 연빨강 띠(2026-11-21): 돈이 안 맞는 경고가 맨 글씨라 약했다
       verdictEl.dataset.state = v.paid ? "paid" : "separate";
     }
@@ -7766,11 +7767,62 @@
   }
   // 수금일: 기본은 NH 입금일. 월결제 거래처처럼 월말 날짜로 당겨 입력하고 싶을 때만 '변경'으로 바꾼다(실제 입금일은 수금전표 비고칸에 남는다).
   function depBaseDate(dep) { const m = /^([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(String(dep.deposit_at || "")); return m ? m[1] : ""; }
-  function vCollectOverride(dep) { const c = (depGetDraft(dep).collectDate || ""); return c && c !== depBaseDate(dep) && SMS_DATE_RE.test(c) ? c : ""; }
+  // 사장님이 '변경'을 한 번도 안 건드렸으면(collectDate === undefined) 월결제 자동 날짜를 쓴다. 직접 고른 날짜(입금일로 되돌린 것 포함)가 항상 우선.
+  function vCollectOverride(dep) {
+    const dr = depGetDraft(dep);
+    const c = dr.collectDate === undefined ? vAutoCollect(dep) : (dr.collectDate || "");
+    return c && c !== depBaseDate(dep) && SMS_DATE_RE.test(c) ? c : "";
+  }
+  // ── 월결제 수금일 자동 전월 말일(2026-12-07 사장님) ──
+  // 독촉 뒤 월결제 거래처가 '전월 말 기준 금액'을 그대로 보내면 수금일을 전월 말일로 미리 바꿔 둔다(지금까지 손으로 '변경'하던 것).
+  // 조건: 미수금 점검 목록(rvData)에 있는 월결제 거래처 + 입금액 = 그 줄의 전월말 금액(1원까지) + 집계의 '전월'과 입금일의 '전월'이 같은 달.
+  // 실제 입금일은 지금처럼 백엔드가 비고 메모로 남긴다(collectDayAndMemo_). 목록에 없는 월결제 거래처는 자동으로 안 바뀐다.
+  function vPrevMonthEnd(ymd) {
+    const m = /^([0-9]{4})-([0-9]{2})-[0-9]{2}/.exec(String(ymd || ""));
+    if (!m) return "";
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, 0);   // 이번 달 0일 = 지난달 말일
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  // 이 입금의 거래처: 주문 카드에 붙었으면 그 주문의 거래처, 아니면 입금 카드에서 고른 거래처
+  function depCodeFor(dep) {
+    for (const [row, x] of depAttachMap()) {
+      if (x.row !== dep.row) continue;
+      const o = smsOrders.concat(smsWaiting).find((y) => y.row === row);
+      if (o) return smsGetDraft(o).customer || "";
+    }
+    return depGetDraft(dep).customer || "";
+  }
+  function vAutoCollectRow(dep) {
+    const base = depBaseDate(dep);
+    if (!base || !rvData) return null;
+    const code = smsCode(depCodeFor(dep));
+    if (!code) return null;
+    const r = rvRows().find((x) => smsCode(x.code) === code && x.monthly);
+    if (!r || !(Number(r.amount) > 0) || Number(dep.amount) !== Number(r.amount)) return null;
+    const end = vPrevMonthEnd(base);
+    if (!end || vPrevMonthEnd(rvData.day) !== end) return null;   // 집계 금액이 다른 달 기준이면(집계가 오래됨) 자동으로 안 바꾼다
+    return { date: end, month: Number(end.slice(5, 7)) };
+  }
+  function vAutoCollect(dep) { const a = vAutoCollectRow(dep); return a ? a.date : ""; }
   function vCollLabelHtml(dep) {
     const base = depBaseDate(dep), ov = vCollectOverride(dep);
     if (!base) return "";
-    return ov ? '<span class="v-datehit">' + escapeHtml(smsMdWd(ov)) + '</span> <small>(실제 입금 ' + escapeHtml(smsMdWd(base)) + " → 비고에 기록)</small>" : escapeHtml(smsMdWd(base));
+    const auto = depGetDraft(dep).collectDate === undefined ? vAutoCollectRow(dep) : null;
+    return ov ? '<span class="v-datehit">' + escapeHtml(smsMdWd(ov)) + '</span> <small>(실제 입금 ' + escapeHtml(smsMdWd(base)) + " → 비고에 기록)</small>" +
+        (auto ? ' <small class="v-colldate__auto">월결제 ' + auto.month + "월분과 금액 같아 자동</small>" : "")
+      : escapeHtml(smsMdWd(base));
+  }
+  // 거래처를 고치거나 미수금 목록을 새로 받으면 수금일 글자·날짜 칸을 다시 맞춘다(사장님이 직접 고른 날짜는 그대로)
+  function vCollRefresh(root) {
+    (root || document).querySelectorAll(".v-colldate__input").forEach((inp) => {
+      const dep = depOrders.find((x) => x.row === Number(inp.dataset.deprow));
+      if (!dep) return;
+      const lab = inp.closest(".v-colldate").querySelector('[data-role="colllabel"]');
+      const h = vCollLabelHtml(dep);
+      if (lab && lab.innerHTML !== h) lab.innerHTML = h;
+      const v = vCollectOverride(dep) || depBaseDate(dep);
+      if (inp.value !== v && document.activeElement !== inp) inp.value = v;
+    });
   }
   function vCollectDateHtml(dep) {
     const base = depBaseDate(dep);
@@ -7860,6 +7912,7 @@
     ap.classList.toggle("is-blocked", !known);
     if (card.dataset.busy !== "1") ap.innerHTML = "<b>승인</b><small>수금 " + escapeHtml(depWon(dep.amount)) + "</small>";
     vMarkProblems(card, known ? [] : [card.querySelector(".v-custblock")]);
+    vCollRefresh(card);   // 거래처를 바꾸면 월결제 자동 수금일도 다시 판정
     smsUpdateSummary();
   }
 
@@ -9425,6 +9478,7 @@
       } else {
         rvData = data; rvErr = ""; rvSeed();
         try { document.querySelectorAll("#sms-list .sms-card[data-arr]").forEach((c) => smsRefreshCard(c)); } catch (e) { /* 승인 화면이 아직 없음 */ }
+        try { vCollRefresh(); } catch (e) { /* 월결제 자동 수금일 다시 판정 — 승인 화면이 아직 없음 */ }
       }
     } catch (err) {
       if (seq !== rvSeq) return;

@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261210-043823" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261210-073823" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2733,6 +2733,9 @@
   .ro-st.is-risk { word-break: keep-all; }
   .reorder-card .close-card__l em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reorder-card .close-card__r .ro-next-n { display: block; max-width: 120px; margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 발주 알리미 머리(12-10): 항목마다 한 줄, 단어 중간 줄바꿈 없음. 두 줄이면 16px */
+  .reorder-card #reorder-sum span { display: block; white-space: nowrap; }
+  .reorder-card #reorder-sum.is-two { font-size: 16px; line-height: 1.3; }
 </style>
 
 <script>
@@ -5491,11 +5494,24 @@
   function roDay(d) { const v = Number(d) || 0; return v >= 10 ? Math.round(v).toLocaleString("ko-KR") : v.toLocaleString("ko-KR", { maximumFractionDigits: 1 }); }
   const RO_SHIP_TO_STOCK = 3;   // 출항 → 입항 1일 + 통관 2일(서류검사, 사장님 12-07)
   function roAddDays(iso, k) { const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(String(iso || "")); if (!m) return ""; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + k)); return d.toISOString().slice(0, 10); }
+  // 출고일 세기(12-10 사장님: 품절 일수는 실제 출고가능일만) — 토·일과 PC가 보낸 휴일(close.reorder.off: 공휴일·쉬는 날)은 뺀다
+  function roShipGap(from, to, off) {   // from 다음 날부터 to까지(to 포함) 출고일 수
+    const p = (x) => { const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(String(x || "")); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; };
+    const a = p(from), b = p(to);
+    if (!(a < b)) return 0;
+    let n = 0;
+    for (let t = a + 86400000; t <= b && n < 400; t += 86400000) {
+      const d = new Date(t), wd = d.getUTCDay();
+      if (wd !== 0 && wd !== 6 && !off.has(d.toISOString().slice(0, 10))) n++;
+    }
+    return n;
+  }
   function roDiff(a, b) { const p = (x) => { const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(String(x || "")); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; }; return Math.round((p(a) - p(b)) / 86400000); }
   function reorderRender() {
     const r = closeData && closeData.reorder;
     if (!r || !Array.isArray(r.items) || !r.items.length) { reorderCard.hidden = true; return; }
     const orders = roOrders();
+    const off = new Set(Array.isArray(r.off) ? r.off.map(String) : []);
     let dueN = 0, doneN = 0, riskN = 0, nextO = "", nextN = "";
     // 줄 순서(12-07): 소진일이 빠른 품목이 위 — 오른쪽 큰 날짜가 위에서 아래로 차례대로 읽히게. 출고 없는 품목은 맨 아래
     const order = r.items.map((it, i) => i).sort((x, y) => String(r.items[x].e || "9999").localeCompare(String(r.items[y].e || "9999")) || x - y);
@@ -5518,10 +5534,10 @@
         const sh = roShipText(ship);
         // 받는 날(12-07 사장님): 배는 출항 다음 날 입항 + 통관 1~2일(서류검사 기준, 넉넉히 2일) = 출항 + 3일. 제주절임무(트럭)는 넣은 날이 곧 도착일.
         const getIso = sh ? roAddDays(ship, roIsJeju(it.n) ? 0 : RO_SHIP_TO_STOCK) : "";
-        const late = getIso && it.e ? roDiff(getIso, it.e) : 0;   // 받는 날이 소진일보다 늦으면 그 사이 품절 — 가장 먼저 보이게
+        const late = getIso && it.e ? roShipGap(it.e, getIso, off) : 0;   // 소진일 다음 날~받는 날 사이 출고일 수(주말·휴일 뺌) = 품절로 못 보내는 날 — 가장 먼저 보이게
         if (late > 0) { risk = true; riskN++; }
         stHtml = late > 0
-          ? '<span class="ro-st is-risk">' + escapeHtml(sh) + " " + roWhenWord(it.n) + (roIsJeju(it.n) ? "" : " · " + escapeHtml(closeMd(getIso)) + "쯤 입고") + " · " + late + "일 품절</span>"
+          ? '<span class="ro-st is-risk">' + escapeHtml(sh) + " " + roWhenWord(it.n) + (roIsJeju(it.n) ? "" : " · " + escapeHtml(closeMd(getIso)) + "쯤 입고") + " · 출고일 " + late + "일 품절</span>"
           : '<span class="ro-st is-done">발주완료 · ' + (sh ? escapeHtml(sh) + " " + roWhenWord(it.n) : '<span class="is-empty">' + roWhenWord(it.n) + "일 넣기</span>") + "</span>";
       } else if (st === "wait") { if (!nextO || it.o < nextO) { nextO = it.o; nextN = String(it.n || ""); } }
       const inner = '<span class="ro-row__top"><b>' + name + '</b><span class="ro-row__e">' + empty + "</span></span>" +
@@ -5535,7 +5551,10 @@
     const sum = document.getElementById("reorder-sum");
     // 머리 한 줄(12-07): 할 일·위험이 먼저 — 품절 위험 > 발주필요 > 발주완료 > 모두 여유
     const head = riskN ? "품절 위험 " + riskN + "개" : dueN ? "발주필요 " + dueN + "개" : doneN ? "발주완료 " + doneN + "개" : "모두 여유";
-    sum.textContent = outN ? "품절 " + outN + "개" + (riskN || dueN ? " · " + head : "") : head;   // 품절이 맨 앞(12-09)
+    // 12-10 사장님: '품절 1개 · 품절 위험 1개'가 단어 중간에서 줄바꿈 → 항목마다 한 줄(둘이면 조금 작게)
+    const heads = outN ? ["품절 " + outN + "개"].concat(riskN || dueN ? [head] : []) : [head];
+    sum.innerHTML = heads.map((h) => "<span>" + escapeHtml(h) + "</span>").join("");
+    sum.classList.toggle("is-two", heads.length > 1);
     sum.classList.toggle("is-due", outN > 0 || riskN > 0 || dueN > 0);
     reorderCard.classList.toggle("is-due", outN > 0 || riskN > 0 || dueN > 0);
     document.getElementById("reorder-side").innerHTML = nextO ? "다음 발주<br>" + escapeHtml(closeMd(nextO)) + '<small class="ro-next-n">' + escapeHtml(nextN) + "</small>" : "";

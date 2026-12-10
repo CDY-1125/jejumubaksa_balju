@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261211-023438" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261211-060530" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -1608,8 +1608,8 @@
   .al-card__ok:disabled { opacity: 0.5; }
   .bj-bundle { margin: 4px 0 12px; padding: 14px 16px; border-radius: 16px; background: #eef4ff; border: 1px solid #c9dcff; }
   .bj-bundle__top { display: flex; align-items: center; gap: 12px; }
-  .bj-bundle__later { display: block; width: 100%; min-height: 44px; margin-top: 10px; border: 1px solid #c9dcff; border-radius: 12px; background: #fff; color: #4e5968; font-family: var(--font-sans); font-size: 14px; font-weight: 700; cursor: pointer; }
-  .bj-bundle__later.is-armed { background: #f04452; border-color: #f04452; color: #fff; }
+  .bj-bundle__later { display: block; margin: 6px 0 -6px auto; min-height: 36px; padding: 0 4px; border: 0; background: none; color: #8b95a1; font-family: var(--font-sans); font-size: 12px; font-weight: 500; text-decoration: underline; cursor: pointer; }
+  .bj-bundle__later.is-armed { color: #f04452; font-weight: 700; }
   .bj-bundle__later:disabled { opacity: 0.6; }
   .bj-bundle__txt { flex: 1; font-size: 15px; line-height: 1.45; color: #191f28; }
   .bj-bundle__txt span { font-size: 13px; color: #6b7684; }
@@ -7617,7 +7617,8 @@
     return '<div class="bj-bundle"><div class="bj-bundle__top"><div class="bj-bundle__txt"><b>발주고 ' + cards.length + '곳</b> · ' + n + '박스 · 전표일 오늘<br><span>틀린 카드는 먼저 고치거나 반려한 뒤 누르세요</span></div>' +
       '<button type="button" class="bj-bundle__btn" data-bjall>모두 승인</button></div>' +
       // 택배 못 보내는 평일(2026-12-11 사장님 B안): 카드를 다 치우고 다음 출고일 15:15에 다시 올림. 하나씩 [반려]한 카드는 다시 안 올라옴.
-      '<button type="button" class="bj-bundle__later" data-bjlater>오늘 출고 안 함 · 다음 출고일에 다시 올리기</button></div>';
+      // 평소엔 휴무일을 PC가 에이전트 달력으로 알아서 거르므로(카드 자체를 안 만듦) 갑작스러운 휴무 때만 쓰는 비상용 — 작은 회색 링크로(12-11 사장님).
+      '<button type="button" class="bj-bundle__later" data-bjlater>오늘 출고 안 함</button></div>';
   }
   let bjAllArmed = null, bjAllBusy = false, bjLaterArmed = null;
   async function bjPostponeAll(btn) {

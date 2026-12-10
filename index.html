@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261210-073823" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261211-005242" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -1978,6 +1978,16 @@
   #sms-sheet .v-resv-cancel { margin-top: 12px; padding: 14px; border-radius: 12px; background: #fff1f1; color: #c0392b; font-size: 15px; font-weight: 700; }
   #sms-sheet .v-resv-note { margin-top: 10px; font-size: 12px; color: var(--c-ink-soft, #6b7684); line-height: 1.5; }
   #sms-sheet .c-kind.is-wd { color: var(--ink-soft); background: var(--surface-2); }
+  #sms-sheet .c-kind.is-mn { color: var(--ink-soft); background: var(--surface-2); }
+  /* 월 입금 안내 카드(2026-12-10): 보낼 문구 미리보기 + 거래내역서 그림 */
+  #sms-sheet .mn-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; padding: 2px 0; }
+  #sms-sheet .mn-line b { font-variant-numeric: tabular-nums; }
+  #sms-sheet .mn-text { white-space: pre-wrap; margin: 0; font: inherit; font-size: 14px; line-height: 1.55; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  #sms-sheet .mn-imgs { display: flex; gap: 8px; overflow-x: auto; }
+  #sms-sheet .mn-imgs a { flex: 0 0 auto; width: 48%; min-width: 140px; text-decoration: none; color: inherit; }
+  #sms-sheet .mn-imgs img { width: 100%; border-radius: 8px; background: var(--surface-2); display: block; }
+  #sms-sheet .mn-imgs span { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 3px; }
+  #sms-sheet .mn-note { font-size: 12px; color: var(--ink-soft); margin-top: 6px; }
   #sms-sheet .c-kind.is-prepay { color: var(--danger); background: var(--danger-soft); }
   #sms-sheet .c-top .v-time { font-size: 13px; font-weight: 500; }
   /* 거래처: 코드는 연하게, 이름은 진하게 */
@@ -6249,6 +6259,7 @@
     return (o && o[product]) || PRODUCT_PRICES[product];
   }
   let depOrders = [];            // 서버가 준 입금 확인대기 목록(NH농협)
+  let mnOrders = [];             // 서버가 준 월 입금 안내 카드(2026-12-10, sms_pending.mnotice)
   let wdOrders = [];             // 서버가 준 출금(NH 자동출금: UMS수수료·사회보험 등) 확인대기 목록
   const wdDraft = new Map();     // 출금 row -> { memo, date }  (사장님이 고친 적요·전표일자)
   const wdKnown = new Set();
@@ -6305,7 +6316,7 @@
   }
   function smsAutoOpenIfReady() {
     if (!smsAutoOpen || !smsSheet.hidden) { smsAutoOpen = false; return; }
-    if (smsActiveOrders().length || depOrders.length || wdOrders.length) { smsAutoOpen = false; smsOpenSheet(); }
+    if (smsActiveOrders().length || depOrders.length || wdOrders.length || mnOrders.length) { smsAutoOpen = false; smsOpenSheet(); }
   }
 
   function smsPost(body) {
@@ -7044,7 +7055,7 @@
   // 카드 맨 위 줄(2단계): 왼쪽 4px 종류색 선 + 작은 라벨(주문 / 입금 / 주문 + 입금), 오른쪽 시각. 넓은 띠는 없앴다.
   function vSplit(o) { const sp = ((o && o.items) || [])[0]; return sp && sp.split && Number(sp.split.of) > 1 ? sp.split : null; }
   function vTopHtml(kind, timeText, mergedN, split) {
-    const lab = kind === "both" ? "주문 + 입금" : kind === "dep" ? "입금" : kind === "wd" ? "출금" : kind === "prepay" ? "선입금 답장" : "주문";
+    const lab = kind === "both" ? "주문 + 입금" : kind === "dep" ? "입금" : kind === "wd" ? "출금" : kind === "mn" ? "월 입금 안내" : kind === "prepay" ? "선입금 답장" : "주문";
     const tags = kind === "both" ? '<span class="c-kind is-order">주문</span><span class="c-kind is-dep">입금</span>' : '<span class="c-kind is-' + kind + '">' + lab + "</span>";
     const merged = mergedN ? '<span class="c-merged">문자 ' + mergedN + "개 합침</span>" : "";
     const sp = split ? '<span class="c-split">매장 ' + Number(split.n) + "/" + Number(split.of) + "</span>" : "";   // 매장별로 나눈 카드끼리 짝 표시(2026-11-23)
@@ -7457,7 +7468,7 @@
 
   // 승인을 기다리는 카드 수 = 주문 카드 + (주문 카드에 안 붙은) 단독 입금 카드
   function smsCardTotal() {
-    return smsActiveOrders().length + depStandalone().length + wdOrders.length;
+    return smsActiveOrders().length + depStandalone().length + wdOrders.length + mnOrders.length;
   }
 
   // 시트 머리의 요약 한 줄: 「주문 3 · 입금 1 · 확인 필요 2」(입금 = 주문에 안 붙은 단독 입금, 확인 필요 = 지금 승인이 막힌 카드)
@@ -7466,12 +7477,12 @@
     if (!el) return;
     const standalone = depStandalone();
     const act = smsActiveOrders();
-    const total = act.length + standalone.length + wdOrders.length;
+    const total = act.length + standalone.length + wdOrders.length + mnOrders.length;
     if (!total) { el.textContent = ""; return; }
     const need = act.filter((o) => !vIsResv(o) && smsProblems(smsGetDraft(o), o).length > 0).length +
       standalone.filter((x) => { const c = depGetDraft(x).customer; return !(c && customerMap.has(c)); }).length +
       wdOrders.filter((x) => !wdMemo(x)).length;
-    el.innerHTML = "주문 " + act.length + " · 입금 " + standalone.length + (wdOrders.length ? " · 출금 " + wdOrders.length : "") + " · " +
+    el.innerHTML = "주문 " + act.length + " · 입금 " + standalone.length + (wdOrders.length ? " · 출금 " + wdOrders.length : "") + (mnOrders.length ? " · 월 안내 " + mnOrders.length : "") + " · " +
       (need ? '<b class="is-need">확인 필요 ' + need + "</b>" : '<b class="is-ok">바로 승인 가능</b>');
   }
   function smsRenderBanner() {
@@ -7556,6 +7567,7 @@
   function smsCardNeedNow(kind, x) {
     if (kind === "o") return !vIsResv(x) && smsProblems(smsGetDraft(x), x).length > 0;
     if (kind === "d") { const c = depGetDraft(x).customer; return !(c && customerMap.has(c)); }
+    if (kind === "m") return false;
     return !wdMemo(x);
   }
   function smsCardTimeKey(s) { return String(s || "").replace("T", " ").slice(0, 16) || "9999"; }   // 시각 불명은 묶음 맨 뒤
@@ -7564,13 +7576,14 @@
     depStandalone().forEach((x) => list.push({ kind: "d", x: x, rank: 1, t: smsCardTimeKey(x.deposit_at) }));
     smsActiveOrders().forEach((x) => list.push({ kind: "o", x: x, rank: 2, t: smsCardTimeKey(x.message_at) }));
     wdOrders.forEach((x) => list.push({ kind: "w", x: x, rank: 3, t: smsCardTimeKey(x.withdraw_at) }));
+    mnOrders.forEach((x) => list.push({ kind: "m", x: x, rank: 3, t: smsCardTimeKey(x.created) }));
     list.forEach((c) => {
-      const k = c.kind + c.x.row;
+      const k = c.kind + (c.kind === "m" ? c.x.key : c.x.row);
       if (!smsNeedFrozen.has(k)) smsNeedFrozen.set(k, smsCardNeedNow(c.kind, c.x));
       if (smsNeedFrozen.get(k)) c.rank = 0;
     });
     list.sort((a, b) => a.rank - b.rank || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-    return list.map((c) => (c.kind === "d" ? depCardHtml(c.x) : c.kind === "o" ? smsCardHtml(c.x) : wdCardHtml(c.x))).join("");
+    return list.map((c) => (c.kind === "d" ? depCardHtml(c.x) : c.kind === "o" ? smsCardHtml(c.x) : c.kind === "m" ? mnCardHtml(c.x) : wdCardHtml(c.x))).join("");
   }
   function smsRenderList() {
     smsList.innerHTML = (smsCardTotal()
@@ -7621,7 +7634,7 @@
   // o.restore(): 실패 때 되살리기, o.fail: 실패 안내 문구
   // 카드를 0.25초 옅어지며 접는다(눌렀는데 뚝 사라져 어색하다는 사장님 의견 2026-11-19). 움직임이 끝난 뒤에 실제로 치우고 서버로 보낸다.
   function optLeave(keys) {
-    const sel = keys.map((k) => k[0] === "s" ? '.sms-card[data-row="' + k.slice(1) + '"]' : k[0] === "d" ? '.dep-card[data-dep="' + k.slice(1) + '"]' : '.wd-card[data-wd="' + k.slice(1) + '"]');
+    const sel = keys.map((k) => k[0] === "s" ? '.sms-card[data-row="' + k.slice(1) + '"]' : k[0] === "d" ? '.dep-card[data-dep="' + k.slice(1) + '"]' : k[0] === "m" ? '.mn-card[data-mn="' + k.slice(1) + '"]' : '.wd-card[data-wd="' + k.slice(1) + '"]');
     const els = Array.from(smsList.querySelectorAll(sel.join(",")));
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!els.length || calm) return Promise.resolve();
@@ -8412,6 +8425,81 @@
     }
     wdRefreshCard(card);
   });
+  // ═══ 월 입금 안내 카드(2026-12-10 사장님): PC가 월마감 뒤 정한 날 9시에 올린다. '보내기'를 누르면 보낼 시각(10시) 이후
+  // 채팅+로 [거래내역서 그림 → 문구] 순서로 나간다. '이번 달 빼기'는 그달만 안 보냄. 고칠 칸은 없다(문구는 PC 설정 파일).
+  function mnMonthLabel(m) { const t = String(m.month || ""); return t.length >= 7 ? Number(t.slice(5, 7)) + "월" : ""; }
+  function mnCardHtml(m) {
+    const key = escapeHtml(String(m.key || ""));
+    const lines = (m.stores || []).map((s) => '<div class="mn-line"><span>' + escapeHtml(String(s.code || "")) + " " + escapeHtml(String(s.name || "")) +
+      "</span><b>" + escapeHtml(depWon(s.amount)) + "</b></div>").join("");
+    const imgs = (m.images || []).map((it) => {
+      const id = encodeURIComponent(String(it.id || ""));
+      return '<a href="https://drive.google.com/file/d/' + id + '/view" target="_blank" rel="noopener">' +
+        '<img alt="' + escapeHtml(String(it.name || "")) + ' 거래내역서" loading="lazy" src="https://drive.google.com/thumbnail?id=' + id + '&sz=w1200">' +
+        "<span>" + escapeHtml(String(it.name || "")) + " · 눌러서 크게</span></a>";
+    }).join("");
+    const notes = (m.notes || []).length ? '<div class="mn-note">' + escapeHtml(m.notes.join(" · ")) + " — 이 가게는 빼고 보냄</div>" : "";
+    return '<article class="sms-card mn-card" data-mn="' + key + '">' +
+      vTopHtml("mn", mnMonthLabel(m) + " 마감분") +
+      '<div class="c-sec" data-label="대화방">' +
+        '<div class="mn-line"><span>' + escapeHtml(String(m.room || "")) + '</span><span class="mn-note" style="margin:0">' + escapeHtml(String(m.phone || "")) + "</span></div>" +
+      "</div>" +
+      '<div class="c-sec" data-label="' + escapeHtml(mnMonthLabel(m)) + ' 말 잔고">' + lines + notes + "</div>" +
+      '<div class="c-sec" data-label="① 거래내역서"><div class="mn-imgs">' + (imgs || '<span class="mn-note">그림 없음</span>') + "</div></div>" +
+      '<div class="c-sec" data-label="② 문구"><pre class="mn-text">' + escapeHtml(String(m.text || "")) + "</pre></div>" +
+      '<div class="sms-actions">' +
+        '<button type="button" class="sms-reject" data-mact="skip">이번 달 빼기</button>' +
+        '<button type="button" class="sms-approve is-collect" data-mact="send"><b>보내기</b><small>' + escapeHtml(String(m.send_time || "10:00")) + " 이후 채팅+로</small></button>" +
+      "</div>" +
+    "</article>";
+  }
+  function mnApply(list) {
+    const before = mnOrders.map((x) => x.key).join(",");
+    mnOrders = list.filter((x) => x && x.key && !smsInflight.has("m" + x.key));
+    if (mnOrders.map((x) => x.key).join(",") === before) return;
+    smsRenderBanner();
+    if (!smsSheet.hidden) smsRenderList();
+  }
+  async function mnDecide(card, btn, decision) {
+    const key = card.dataset.mn;
+    const m = mnOrders.find((x) => x.key === key);
+    if (!m) return;
+    if (decision === "skip") {   // 반려처럼 두 번 눌러야(실수 방지)
+      const ak = "m" + key;
+      if (!smsArmed.has(ak)) {
+        btn.classList.add("is-armed");
+        btn.textContent = "한 번 더 누르면 빼기";
+        smsArmed.set(ak, setTimeout(() => { smsArmed.delete(ak); btn.classList.remove("is-armed"); btn.textContent = "이번 달 빼기"; }, 3000));
+        return;
+      }
+      clearTimeout(smsArmed.get(ak));
+      smsArmed.delete(ak);
+    }
+    showToast(decision === "send" ? "보내기 승인 · " + m.room + " — " + (m.send_time || "10:00") + " 이후 채팅+로 보내요" : "이번 달은 보내지 않아요 · " + m.room);
+    const idx = mnOrders.indexOf(m);
+    await optRun({
+      keys: ["m" + key],
+      hide: () => { mnOrders = mnOrders.filter((x) => x.key !== key); },
+      send: async () => {
+        const res = await smsPost({ action: "mnotice_decide", key: key, decision: decision });
+        return !!(res && (res.ok || res.error === "not_pending"));
+      },
+      restore: () => {
+        if (mnOrders.some((x) => x.key === key)) return;
+        const a = mnOrders.slice();
+        a.splice(Math.max(0, Math.min(idx < 0 ? a.length : idx, a.length)), 0, m);
+        mnOrders = a;
+      },
+      fail: "처리 실패 · 월 입금 안내 카드를 되살렸어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",
+    });
+  }
+  smsList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-mact]");
+    const card = e.target.closest(".mn-card");
+    if (!btn || !card) return;
+    mnDecide(card, btn, btn.dataset.mact);
+  });
+
   async function wdFetch() {
     try {
       const res = await fetch(BACKEND_URL + "?action=withdrawal_pending&token=" + encodeURIComponent(BACKEND_TOKEN));
@@ -9975,6 +10063,7 @@
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.alerts)) alertApply(data.alerts);   // 알림함(백엔드 재배포 전이면 alerts가 없어 건너뜀)
       if (data && data.ok && data.close !== undefined) closeApply(data.close);   // 홈 '마감 매출' 카드(백엔드가 옛 버전이면 close가 없어 건너뜀)
+      if (data && data.ok && Array.isArray(data.mnotice)) mnApply(data.mnotice);   // 월 입금 안내 카드(백엔드가 옛 버전이면 없음)
       // 백엔드가 아직 문자주문을 모르거나 일시 오류면 조용히 무시한다(기존 화면에 영향 없음)
       if (!data.ok || !Array.isArray(data.orders)) return;
       const before = smsOrders.map((o) => o.row).join(",");

@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261219-033407" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261220-010705" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -10048,7 +10048,7 @@
       (String(a.id).indexOf("mc-") === 0 ? '<button type="button" class="al-card__go" data-recv-open>미수금 점검 열기</button>' : "") +
       (String(a.id).indexOf("reorder-rename-") === 0
         // 발주고 지점명 변경(2026-12-10): [승인]하면 PC가 상도인 거래처명 괄호 안을 발주고 지점명으로 바꾸고 업체메모·시트 이름도 고친다. [확인함]은 안 바꾸고 닫기.
-        ? '<div class="al-card__hint">[승인]하면 PC가 상도인 거래처명을 바꿔요. 바꾸지 않으려면 [안 바꿈].</div>' +
+        ? '<div class="al-card__hint">[승인]하면 PC가 상도인 거래처 정보를 바꿔요. 바꾸지 않으려면 [안 바꿈].</div>' +
           '<div class="al-card__row"><button type="button" class="al-card__ok is-ghost" data-ack="' + escapeHtml(a.id) + '">안 바꿈</button>' +
           '<button type="button" class="al-card__ok" data-rename="' + escapeHtml(a.id) + '">승인</button></div>'
         : a.resolvable
@@ -10126,7 +10126,7 @@
       alertList = alertList.filter((a) => a.id !== id);
       alertRender();
       haptic([0, 18, 60, 18]);
-      showToast(res.ok ? "승인됨 · PC가 상도인 거래처명을 바꿔요(끝나면 알림)" : "이미 처리된 알림이에요");
+      showToast(res.ok ? "승인됨 · PC가 상도인 거래처 정보를 바꿔요(끝나면 알림)" : "이미 처리된 알림이에요");
       smsFetch();
     } catch (err) {
       showToast("승인 실패: 인터넷을 확인하고 다시 눌러 주세요.");

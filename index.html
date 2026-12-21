@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261222-034228" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261222-065338" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -2223,6 +2223,18 @@
   .bl-row__now.is-wait { color: var(--ink-faint); font-weight: 500; }
   .bl-row__now.is-bad { color: var(--danger); }
   .bl-row.is-done { opacity: 0.62; }
+  /* 품목별 정밀검사 이력(2026-12-22 사장님): 마지막 정밀 차수 + 그 뒤 통관 횟수. 무박사앱·장부앱 같은 모양 */
+  .bl-insp { padding: 14px 20px 8px; }
+  .bl-insp__h { font-size: 15px; font-weight: 800; color: var(--ink); }
+  .bl-insp table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 14.5px; line-height: 1.4; }
+  .bl-insp th { padding: 6px 0; font-size: 12px; font-weight: 700; color: var(--ink-faint); text-align: right; border-bottom: 1px solid var(--line); }
+  .bl-insp td { padding: 10px 0; text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .bl-insp tr:last-child td { border-bottom: 0; }
+  .bl-insp th:first-child, .bl-insp td:first-child { text-align: left; }
+  .bl-insp td:first-child { font-weight: 700; color: var(--ink); white-space: normal; word-break: keep-all; }
+  .bl-insp td:last-child { font-weight: 800; color: var(--ink); }
+  .bl-insp p { margin: 4px 0 8px; font-size: 12.5px; font-weight: 600; color: var(--danger); }
+  .bl-row__insp { margin-top: 4px; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--ink-soft); word-break: keep-all; }
   .bl-src { display: block; padding: 4px 0 2px; font-size: 12.5px; font-weight: 500; color: var(--ink-faint); }
   .bl-tag { flex: none; white-space: nowrap; padding: 2px 8px; border-radius: 7px; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--ink-soft); }
   .bl-tag.is-done { background: var(--ok-soft, #E5F8EF); color: var(--ok-ink, #04875A); }
@@ -9256,6 +9268,14 @@
       '<input class="gp-input" id="bl-memo" type="text" autocomplete="off" spellcheck="false" placeholder="메모(선택) · 예: 양념, 백김치" aria-label="메모" maxlength="40">' +
       '<button type="button" class="gp-main" id="bl-add" data-bact="add">등록</button></div>';
   }
+  // 품목별 정밀검사 이력(2026-12-22 사장님): 날수가 아니라 '마지막 정밀 차수'와 '그 뒤 통관 횟수'만. 계산은 cargo_inspect.py(두 앱 같은 파일)
+  function blInspTable(d) {
+    if (!d || !(d.rows || []).length) return "";
+    return '<div class="gp-card bl-insp"><div class="bl-insp__h">품목별 정밀검사</div><table><thead><tr><th>품목</th><th>마지막 정밀</th><th>그 뒤 통관</th></tr></thead><tbody>' +
+      d.rows.map((r) => "<tr><td>" + escapeHtml(r.name) + "</td><td>" + escapeHtml(r.last || "없음") + "</td><td>" + Number(r.n) + "번</td></tr>").join("") + "</tbody></table>" +
+      ((d.unknown || []).length ? "<p>" + escapeHtml(d.unknown.join(", ")) + " 정밀검사는 어느 품목인지 확인이 필요해요</p>" : "") + "</div>";
+  }
+  const blInspLine = (t) => (t.insp || []).map((r) => escapeHtml(r.name) + " " + (r.last ? Number(r.n) + "번" : "정밀 없음")).join(" · ");
   function blRenderList() {
     blHead();
     // 다시 그려도 입력 중인 글자가 날아가지 않게 보관
@@ -9271,8 +9291,10 @@
           '<div class="bl-row__top"><span class="bl-row__name">' + escapeHtml(blName(t)) + "</span>" +
           (st.tag ? '<span class="bl-tag ' + st.tagCls + '">' + escapeHtml(st.tag) + "</span>" : "") + '<span class="bl-row__chev" aria-hidden="true">›</span></div>' +
           '<div class="bl-row__bl">' + escapeHtml(t.bl) + "</div>" + blBarHtml(t, false) +
-          '<div class="bl-row__now ' + st.cls + '">' + escapeHtml(st.now) + "</div></button>";
+          '<div class="bl-row__now ' + st.cls + '">' + escapeHtml(st.now) + "</div>" +
+          ((t.insp || []).length ? '<div class="bl-row__insp">마지막 정밀 뒤 통관: ' + blInspLine(t) + "</div>" : "") + "</button>";
       }).join("") + "</div>" : blMsg("추적 중인 BL이 없어요. 위에 BL번호를 넣고 등록하세요.");
+      h += blInspTable((blTracks.find((t) => t.inspect) || {}).inspect);
       h += '<div class="gp-foot">' + (blSnapAt ? "PC 정보 갱신 " + escapeHtml(gpHm(blSnapAt)) + " · " : "") + "오전 7시~밤 10시 15분마다 확인</div>";
     }
     blBody.innerHTML = h;
@@ -9295,7 +9317,7 @@
     // 메일 서류(Packing List) ↔ UNI-PASS 대조 결과(2026-12-10): 같으면 초록 한 줄, 다르면 빨간 줄로 다른 점
     const chkHtml = t.check ? (t.check.ok ? '<span style="color:#1f8a4c;font-weight:600">✓ ' + escapeHtml(t.check.text) + "</span>"
       : '<span style="color:#c62828;font-weight:600">⚠ ' + (t.check.lines || [t.check.text]).map(escapeHtml).join("<br>") + "</span>") : "";
-    const kv = [["진행", st.tag === "통관 완료" ? "통관 완료" : (s.status || st.now)], ["지금", blLast(t) ? st.now : ""], ["품목별", cargoHtml, cargoSrc + cargoHtml], ["수량 대조", t.check ? t.check.text : "", chkHtml], ["품목", s.item, itemHtml], ["출발지", s.port_ko || s.port], ["입항일", blMd(s.arrival)], ["선사", s.ship], ["선박명", s.vessel], ["등록", blMd(t.added)]]
+    const kv = [["진행", st.tag === "통관 완료" ? "통관 완료" : (s.status || st.now)], ["지금", blLast(t) ? st.now : ""], ["품목별", cargoHtml, cargoSrc + cargoHtml], ["정밀 뒤", (t.insp || []).length ? "1" : "", blInspLine(t)], ["수량 대조", t.check ? t.check.text : "", chkHtml], ["품목", s.item, itemHtml], ["출발지", s.port_ko || s.port], ["입항일", blMd(s.arrival)], ["선사", s.ship], ["선박명", s.vessel], ["등록", blMd(t.added)]]
       .filter((r) => r[1]).map((r) => "<dt>" + r[0] + "</dt><dd>" + (r[2] || escapeHtml(r[1])) + "</dd>").join("");
     const stateTag = t.pending ? "" : '<span class="bl-tag ' + (t.active ? "is-wait" : "is-done") + '">' + (t.active ? "추적 중" : "통관 완료") + "</span>";
     let h = '<div class="gp-card bl-info"><div class="bl-info__name">' + escapeHtml(blName(t)) + '</div><div class="bl-info__bl"><span>' + escapeHtml(t.bl) + "</span>" + stateTag + "</div>" +

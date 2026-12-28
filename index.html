@@ -1,5 +1,5 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="page-build" content="20261228-062026" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
+<meta name="page-build" content="20261228-212204" />   <!-- 올릴 때 업로드 스크립트가 시각 도장으로 바꾼다(scratch/upload_index.py). 로컬 파일은 __BUILD__ 그대로 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />   <!-- 글꼴 프리텐다드(2026-11-13 새단장): 못 불러오면 폰 기본 글꼴로 보임 -->
 <meta name="color-scheme" content="only light" />   <!-- 다크모드 안 씀(사장님 2026-11-02): 폰이 다크모드여도·브라우저 강제 다크모드여도 항상 밝은 화면. 스크립트가 늦게 넣는 같은 메타보다 먼저 적용되게 정적으로도 둔다 -->
 <style>
@@ -1515,6 +1515,12 @@
   #sms-sheet .v-rp-out { margin-left: auto; width: fit-content; max-width: 92%; background: #0db19d; color: #fff; border-radius: 16px 16px 4px 16px; padding: 12px 14px; font-size: 15.5px; line-height: 1.55; white-space: pre-line; }
   #sms-sheet .v-rp-ta { width: 100%; box-sizing: border-box; min-height: 150px; border: 1.5px solid #0db19d; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 15.5px; line-height: 1.5; resize: vertical; }
   #sms-sheet .v-rp-tools { display: flex; gap: 18px; justify-content: flex-end; margin-top: 4px; }
+  #sms-sheet .c-sec[data-role="reply"] { position: relative; }
+  #sms-sheet .v-reply__pen { position: absolute; top: -6px; right: 52px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--c-ink-soft, #6b7390); display: grid; place-items: center; cursor: pointer; font-size: 17px; font-weight: 800; }
+  #sms-sheet .v-reply__pen svg { width: 19px; height: 19px; }
+  #sms-sheet .v-reply__pen.is-on { color: #0db19d; }
+  #sms-sheet .v-reply__mine { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: #fdebd8; color: #a4540b; font-size: 11.5px; font-weight: 700; font-style: normal; }
+  #sms-sheet .v-rp-ta--line { min-height: 0; margin-top: 8px; }
   #sms-sheet .v-rp-note { margin-top: 10px; font-size: 12.5px; color: var(--c-ink-soft, #6b7390); }
   /* 입금 대기 주문 목록(답장은 보냈고 입금을 기다리는 선입금 거래처 주문) */
   #sms-sheet .v-wait { margin-top: 18px; }
@@ -6629,7 +6635,20 @@
   function smsNoTextCard(o) { return bjIsCard(o) || (o.review || []).some((r) => String(r).indexOf("[입금주문]") === 0 && String(r).indexOf(" · 문자 안 보냄") > 0); }
   // 발주고 카드(2026-12-10, src/baljugo_cards.py TAG): 손님 문자가 아니라 자동 답장 없음 + 승인 화면 맨 위 '발주고 모두 승인'으로 묶어 승인
   function bjIsCard(o) { return !!o && (o.review || []).some((r) => String(r).indexOf("[발주고]") === 0); }
+  // 보낼 답장 = 자동 글(smsReplyAuto)에 사장님이 연필로 고친 글을 입힌 것(2026-12-28 사장님).
+  // 고치는 것은 손님에게 보이는 글뿐이고 '@'로 시작하는 지시줄(거래내역서·미수확인·기간)은 자동 글 그대로 붙는다 → 거래내역서·'입금 확인했습니다'가 나가는 규칙은 안 바뀐다.
+  // 자동 글이 한 줄이면 고친 글도 한 줄로 합친다(PC는 한 줄 답장일 때 거래내역서를 붙인다). 발송일을 바꿔 자동 글이 달라지면 고친 글은 버린다(옛 날짜가 나가지 않게).
+  function smsReplyVisible(t) { return String(t || "").split("\n").filter((s) => s.charAt(0) !== "@").join("\n"); }
   function smsReplyText(o, d) {
+    const t = smsReplyAuto(o, d);
+    if (!t || !d.replyEdited || vIsPrepayReply(o)) return t;
+    if (d.replyBase !== smsReplyVisible(t)) return t;
+    const mine = String(d.replyText || "").split("\n").map((x) => x.trim()).filter((x) => x && x.charAt(0) !== "@");
+    if (!mine.length) return t;
+    const one = smsReplyVisible(t).indexOf("\n") < 0;
+    return [one ? mine.join(" ") : mine.join("\n")].concat(t.split("\n").filter((x) => x.charAt(0) === "@")).join("\n");
+  }
+  function smsReplyAuto(o, d) {
     if (smsNoTextCard(o)) return "";
     if (vIsPrepayReply(o)) return d.replyEdited ? String(d.replyText || "") : vReplyBuild(d);   // 선입금 답장 카드: 안내 글 전체가 '답장'이다
     if (o.waiting) return "";   // 입금대기 주문이 입금 카드와 합쳐진 세트 카드: 선입금 안내 답장을 이미 받았으므로 '발송드리겠습니다' 자동 답장은 없다(사장님 2026-11-14)
@@ -6640,7 +6659,7 @@
       // 거래처 규칙에 고정 답장(reply_fixed)이 있으면(예: 4799 도니네족발보쌈) 날짜가 여러 날이어도 그 문구 한 번만 보낸다.
       // 둘째 줄 '@기간=시작일'은 채팅에 보내지 않는 지시줄: RPA가 마지막 전표 때 거래내역서를 [시작일 ~ 마지막 전표일]로 뽑는다.
       // 거래처 고정 문구(reply_fixed, 예: 4799)가 없어도 날짜가 둘 이상이면 같은 문구를 쓴다(사장님 2026-11-03): '요청하신대로 발송드리겠습니다 감사합니다' + 거래내역서.
-      const fixed = (o.items || []).map((it) => it.reply_fixed).find(Boolean) || "요청하신대로 발송드리겠습니다 감사합니다";
+      const fixed = (o.items || []).map((it) => it.reply_fixed).find(Boolean) || "요청하신대로 발송드리겠습니다 감사합니다~";
       if (!d.items.every((it) => SMS_DATE_RE.test(it.date || ""))) return "";
       const ds = Array.from(dates).sort();
       if (ds[0] < smsLocalIso(new Date())) return "";   // 이미 지난 날짜가 있으면 문구 없음(직접)
@@ -6655,18 +6674,18 @@
     if (date < smsLocalIso(now)) return "";   // 이미 지난 발송일
     let text;
     // 자정을 넘겨 답장하면 고객이 오늘/내일을 헷갈리므로 요일을 붙인다("오늘(일)", "내일(월)")
-    if (date === smsLocalIso(now)) text = "오늘(" + SMS_WEEKDAY_KO[now.getDay()] + ") 발송드리겠습니다 감사합니다";
-    else if (date === smsLocalIso(tomorrow)) text = "내일(" + SMS_WEEKDAY_KO[tomorrow.getDay()] + ") 발송드리겠습니다 감사합니다";
+    if (date === smsLocalIso(now)) text = "오늘(" + SMS_WEEKDAY_KO[now.getDay()] + ") 발송드리겠습니다 감사합니다~";
+    else if (date === smsLocalIso(tomorrow)) text = "내일(" + SMS_WEEKDAY_KO[tomorrow.getDay()] + ") 발송드리겠습니다 감사합니다~";
     else {
       const [y, m, day] = date.split("-").map(Number);
-      text = m + "월" + day + "일(" + SMS_WEEKDAY_KO[new Date(y, m - 1, day).getDay()] + ") 발송드리겠습니다 감사합니다";
+      text = m + "월" + day + "일(" + SMS_WEEKDAY_KO[new Date(y, m - 1, day).getDay()] + ") 발송드리겠습니다 감사합니다~";
     }
     // 합계를 넣는 답장(거래처 규칙 reply_total, 예: 13627 달빛여각 — 문구만 잘 보내면 바로 입금하는 거래처, 사장님 2026-11-12):
     //   "오늘(목) 발송드리겠습니다" / "합계 50,000원입니다" / "감사합니다" + 거래내역서. 합계 = 카드 품목의 총 금액(smsTotal). 단가를 모르는 품목이 있으면 평소 문구로 둔다.
     //   '@거래내역서' 지시줄은 채팅에 안 나가고, RPA(main.py)가 줄이 여러 개여도 거래내역서 이미지를 붙이게 한다.
     if ((o.items || []).some((it) => it.reply_total)) {
       const tot = smsTotal(d);
-      if (tot !== null) return text.replace(" 감사합니다", "") + "\n합계 " + tot.toLocaleString("en-US") + "원입니다\n감사합니다\n@거래내역서";
+      if (tot !== null) return text.replace(/ 감사합니다~?$/, "") + "\n합계 " + tot.toLocaleString("en-US") + "원입니다\n감사합니다\n@거래내역서";
     }
     // 입금이 붙은 주문: 전표를 다 넣은 뒤 거래내역서의 (현)잔고가 0이면 "입금 확인했습니다", 남아 있으면 거래내역서를 보낸다(사장님 확정 2026-11-02).
     // 폰은 결과를 모르니 '@미수확인' 지시줄만 보낸다(채팅에는 안 나감). RPA(main.py)가 거래내역서를 읽어 최종 문구를 정한다.
@@ -6748,6 +6767,7 @@
       '<button type="button" data-act="dest" data-v="1" class="' + (it.altOn ? "is-on" : "") + '" aria-pressed="' + (it.altOn ? "true" : "false") + '">' + escapeHtml(alt.label) + "</button>" +
     "</div>";
   }
+  const V_PEN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3zM14 7l3 3"/></svg>';
   function smsReplyHtml(o, d) {
     if (vIsPrepayReply(o)) return vReplyBoxHtml(o, d);
     if (smsNoTextCard(o)) return '<div class="sms-reply v-reply"><span class="v-reply__name" style="color:var(--c-sub,#8b95a1)">자동 답장</span><span class="v-reply__text">없음</span></div>';   // 문자 안 보냄 거래처(입금 전용): 스위치 없이 안내만
@@ -6755,16 +6775,24 @@
     if (!t) return "";
     // 한 줄 스위치: 보내는 글('감사합니다'는 줄임) + 작은 글씨 덧말. 입금이 없는 주문(한 줄)은 글 다음에 거래내역서 이미지도 자동으로 나간다(RPA가 거래내역서를 만든 뒤).
     // 입금 확인 줄이 있으면(주문+입금) 그 줄도 이어서 나간다는 표시.
-    const lines = t.split("\n").filter((s) => s.charAt(0) !== "@").map((s) => s.replace(" 감사합니다", ""));
+    const lines = t.split("\n").filter((s) => s.charAt(0) !== "@").map((s) => s.replace(/ 감사합니다~?$/, ""));
     const rng = /^@기간=([0-9]{4})-([0-9]{2})-([0-9]{2})/m.exec(t);
     const dsort = d.items.map((i) => i.date).filter(Boolean).sort();
     const mdOf = (iso) => { const m = /([0-9]{2})-([0-9]{2})$/.exec(iso || ""); return m ? Number(m[1]) + "/" + Number(m[2]) : ""; };
     const arrears = /^@미수확인/m.test(t);
     const withStmt = /^@거래내역서/m.test(t);   // 합계 답장(reply_total): 여러 줄 + 거래내역서
     const extra = withStmt ? " + " + lines.slice(1).join(" + ") + " + 거래내역서" : arrears ? " → 미수 있으면 거래내역서 · 없으면 입금 확인" : lines.length < 2 ? (rng ? " → 거래내역서(" + mdOf(dsort[0]) + "~" + mdOf(dsort[dsort.length - 1]) + ")" : " → 거래내역서") : " + " + lines.slice(1).join(" + ");
+    const mine = d.replyEdited && smsReplyVisible(t) !== smsReplyVisible(smsReplyAuto(o, d));   // 고친 글이 실제로 쓰이는 중
+    const shown = mine ? smsReplyVisible(t).split("\n")[0] + (withStmt ? " + 거래내역서" : arrears ? " → 미수 있으면 거래내역서 · 없으면 입금 확인" : smsReplyVisible(t).indexOf("\n") < 0 ? " → 거래내역서" : "") : lines[0] + extra;
     return '<label class="sms-remember sms-reply v-reply" title="' + escapeHtml(t.split("\n").filter((s) => s.charAt(0) !== "@").join(" → ")) + '"><input type="checkbox" class="v-switch" data-f="reply"' + (d.reply === false ? "" : " checked") +
-      '><span class="v-reply__name">자동 답장</span>' +
-      '<span class="v-reply__text">' + escapeHtml(lines[0] + extra) + "</span></label>";
+      '><span class="v-reply__name">자동 답장' + (mine ? '<em class="v-reply__mine">직접 수정</em>' : "") + '</span>' +
+      '<span class="v-reply__text">' + escapeHtml(shown) + "</span></label>" +
+      '<button type="button" class="v-reply__pen' + (d.replyEditing ? " is-on" : "") + '" data-act="rpedit" aria-label="답장 문구 수정" title="답장 문구 수정">' + (d.replyEditing ? "✓" : V_PEN_ICON) + "</button>" +
+      (d.replyEditing
+        ? '<textarea class="v-rp-ta v-rp-ta--line" data-f="replytext" rows="' + (smsReplyVisible(smsReplyAuto(o, d)).indexOf("\n") < 0 ? 2 : 4) + '">' + escapeHtml(smsReplyVisible(t)) + '</textarea>' +
+          '<div class="v-rp-tools"><button type="button" data-act="rpauto">자동 문구로 되돌리기</button></div>' +
+          '<div class="v-rp-note">글만 바뀝니다. 거래내역서·입금 확인 문구는 지금처럼 자동으로 나갑니다.</div>'
+        : "");
   }
 
   function smsOptions(selected) {
@@ -7998,7 +8026,11 @@
     if (act === "arrq") { vArrQuery(card, o, d); return; }   // 미수조회 단추
     if (act === "chgcust") { d.edit = !d.edit; smsRefreshCard(card); return; }
     if (act === "rpedit") {   // 선입금 답장 글 직접 수정 열기/닫기. 열 때 지금 글을 편집 시작값으로 고정한다
-      if (!d.replyEditing) { d.replyText = smsReplyText(o, d); d.replyEdited = true; }
+      if (!d.replyEditing) {
+        if (vIsPrepayReply(o)) d.replyText = smsReplyText(o, d);
+        else { const cur = smsReplyVisible(smsReplyText(o, d)); d.replyBase = smsReplyVisible(smsReplyAuto(o, d)); d.replyText = cur; }   // 일반 카드: 보이는 글만 고친다
+        d.replyEdited = true;
+      }
       d.replyEditing = !d.replyEditing;
       smsRefreshCard(card);
       return;
@@ -8034,6 +8066,7 @@
     if (f === "holdtext") { d.holdText = e.target.value; d.holdEdited = true; return; }   // 미수 보류 답장 글
     if (f === "replytext") {   // 답장 글을 직접 고침 — 다시 그리면 입력칸이 닫히니 글만 저장하고 버튼·문제 칸만 갱신한다
       d.replyText = e.target.value; d.replyEdited = true;
+      if (!vIsPrepayReply(o)) d.replyBase = smsReplyVisible(smsReplyAuto(o, d));   // 일반 카드: 지금 자동 글을 기준으로(발송일이 바뀌면 고친 글은 버린다)
       const rb = card.querySelector('[data-role="reply"]');
       if (rb) rb.dataset.text = smsReplyText(o, d) + "|" + (d.replyEditing ? "1" : "0");
       smsRefreshCard(card);
